@@ -134,9 +134,10 @@ $usuarios = $lista->fetchAll();
             <td><?= htmlspecialchars($u['email']) ?></td>
             <td>
                 <form method="POST" style="display:flex;gap:6px;align-items:center">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrfToken()) ?>">
                     <input type="hidden" name="accion" value="rol">
                     <input type="hidden" name="id" value="<?= (int) $u['id'] ?>">
-                    <select name="rol" class="form-control" style="padding:4px 8px;font-size:.8rem" onchange="this.form.submit()">
+                    <select name="rol" class="form-control" style="padding:4px 8px;font-size:.8rem" onchange="this.form.requestSubmit ? this.form.requestSubmit() : this.form.submit()">
                         <?php foreach (ROLES_ADMIN as $k => $lbl): ?>
                         <option value="<?= $k ?>"<?= $u['rol'] === $k ? ' selected' : '' ?>><?= $lbl ?></option>
                         <?php endforeach; ?>
