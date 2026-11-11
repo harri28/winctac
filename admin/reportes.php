@@ -170,7 +170,8 @@ if ($tab === 'resumen') {
         SELECT
             COALESCE(SUM(puntos) FILTER (WHERE tipo = 'ganado'), 0)    AS otorgados,
             COALESCE(SUM(-puntos) FILTER (WHERE tipo = 'canjeado'), 0)  AS canjeados,
-            COALESCE(SUM(-puntos) FILTER (WHERE tipo = 'revertido'), 0) AS revertidos
+            COALESCE(SUM(-puntos) FILTER (WHERE tipo = 'revertido'), 0) AS revertidos,
+            COALESCE(SUM(puntos) FILTER (WHERE tipo = 'saldo_crm'), 0)  AS saldo_crm
         FROM puntos_movimientos WHERE created_at >= ? AND created_at < ?
     ");
     $pm->execute([$desde, $hastaExcl]);
@@ -266,7 +267,8 @@ if ($tab === 'resumen') {
             COALESCE(SUM(puntos) FILTER (WHERE tipo = 'ganado'), 0)       AS otorgados,
             COALESCE(SUM(-puntos) FILTER (WHERE tipo = 'canjeado'), 0)    AS canjeados,
             COALESCE(SUM(-puntos) FILTER (WHERE tipo = 'revertido'), 0)   AS revertidos,
-            COALESCE(SUM(puntos) FILTER (WHERE tipo = 'ajuste_admin'), 0) AS ajustes
+            COALESCE(SUM(puntos) FILTER (WHERE tipo = 'ajuste_admin'), 0) AS ajustes,
+            COALESCE(SUM(puntos) FILTER (WHERE tipo = 'saldo_crm'), 0)    AS saldo_crm
         FROM puntos_movimientos WHERE created_at >= ? AND created_at < ?
     ");
     $pm->execute([$desde, $hastaExcl]);
@@ -354,6 +356,7 @@ if (isset($_GET['export'])) {
             fputcsv($out, ['Producto más vendido', $data['top_producto']['producto_nombre'] ?? '—']);
             fputcsv($out, ['Cliente que más gastó', $data['top_cliente']['nombre'] ?? '—']);
             fputcsv($out, ['Puntos otorgados', $data['puntos']['otorgados']]);
+            fputcsv($out, ['Puntos Saldo CRM', $data['puntos']['saldo_crm']]);
             fputcsv($out, ['Puntos canjeados', $data['puntos']['canjeados']]);
             fputcsv($out, ['Cupones generados', $data['cupones_generados']]);
             fputcsv($out, ['Cupones usados', $data['cupones_usados']]);
@@ -546,9 +549,9 @@ if (isset($data['por_categoria'])) {
     $pts = $data['puntos'];
     $repCharts['c_puntos'] = [
         'type' => 'bars', 'unit' => 'puntos',
-        'labels' => ['Otorgados', 'Canjeados', 'Revertidos'],
-        'values' => [(int) $pts['otorgados'], (int) $pts['canjeados'], (int) $pts['revertidos']],
-        'colors' => ['#f59e0b', '#10b981', '#ef4444'],
+        'labels' => ['Otorgados', 'Saldo CRM', 'Canjeados', 'Revertidos'],
+        'values' => [(int) $pts['otorgados'], (int) $pts['saldo_crm'], (int) $pts['canjeados'], (int) $pts['revertidos']],
+        'colors' => ['#f59e0b', '#7c3aed', '#10b981', '#ef4444'],
     ];
 ?>
 
@@ -774,6 +777,12 @@ if (isset($data['por_categoria'])) {
         <div class="stat-card-inner">
             <div class="stat-icon" style="background:var(--warning-bg);color:var(--warning)"><i class="fas fa-star"></i></div>
             <div><div class="stat-label">Puntos otorgados</div><div class="stat-value" style="color:var(--warning)"><?= $data['resumen_puntos']['otorgados'] ?></div></div>
+        </div>
+    </div>
+    <div class="stat-card" style="border-top:3px solid #7c3aed">
+        <div class="stat-card-inner">
+            <div class="stat-icon" style="background:#ede9fe;color:#7c3aed"><i class="fas fa-store"></i></div>
+            <div><div class="stat-label">Puntos Saldo CRM</div><div class="stat-value" style="color:#7c3aed"><?= $data['resumen_puntos']['saldo_crm'] ?></div></div>
         </div>
     </div>
     <div class="stat-card" style="border-top:3px solid var(--primary)">

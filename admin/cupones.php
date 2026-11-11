@@ -24,13 +24,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajuste_manual'])) {
     } elseif (!$nota) {
         $error = 'La nota es obligatoria para el ajuste manual.';
     } else {
-        $pdo->prepare('
-            INSERT INTO puntos_movimientos (cliente_id, tipo, puntos, nota, admin_id)
-            VALUES (?, \'ajuste_admin\', ?, ?, ?)
-        ')->execute([$clienteId, $puntos, $nota, $_SESSION['admin_id']]);
-        $pdo->prepare('UPDATE clientes SET puntos_saldo = puntos_saldo + ? WHERE id = ?')
-            ->execute([$puntos, $clienteId]);
-        $success = 'Ajuste aplicado correctamente.';
+        // Movimiento y saldo juntos: o se aplican ambos o ninguno
+        $pdo->beginTransaction();
+        try {
+            $pdo->prepare('
+                INSERT INTO puntos_movimientos (cliente_id, tipo, puntos, nota, admin_id)
+                VALUES (?, \'ajuste_admin\', ?, ?, ?)
+            ')->execute([$clienteId, $puntos, $nota, $_SESSION['admin_id']]);
+            $pdo->prepare('UPDATE clientes SET puntos_saldo = puntos_saldo + ? WHERE id = ?')
+                ->execute([$puntos, $clienteId]);
+            $pdo->commit();
+            $success = 'Ajuste aplicado correctamente.';
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            $error = 'No se pudo aplicar el ajuste. Inténtalo de nuevo.';
+        }
     }
 }
 

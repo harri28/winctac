@@ -3,8 +3,29 @@
 // AUTH — Sesión de cliente
 // ============================================================
 
-function clienteLogueado(): bool {
-    return !empty($_SESSION['cliente_id']);
+// La cuenta existe y está activa (una anonimizada o desactivada queda inactiva).
+// Se consulta una vez por petición; $refrescar fuerza la consulta (pruebas).
+function clienteCuentaActiva(int $clienteId, bool $refrescar = false): bool {
+    static $cache = [];
+    if ($clienteId <= 0) return false;
+    if ($refrescar || !array_key_exists($clienteId, $cache)) {
+        $st = getDB()->prepare('SELECT activo FROM clientes WHERE id = ?');
+        $st->execute([$clienteId]);
+        $cache[$clienteId] = $st->fetchColumn() === true;
+    }
+    return $cache[$clienteId];
+}
+
+// Sesión de cliente vigente. Si la cuenta ya no existe o está inactiva, cierra la
+// sesión: todo lo que consulta clienteLogueado() (cuenta/*, api, checkout) la
+// trata como no logueada.
+function clienteLogueado(bool $refrescar = false): bool {
+    if (empty($_SESSION['cliente_id'])) return false;
+    if (!clienteCuentaActiva((int) $_SESSION['cliente_id'], $refrescar)) {
+        logoutCliente();
+        return false;
+    }
+    return true;
 }
 
 function clienteId(): int {

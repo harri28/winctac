@@ -155,12 +155,16 @@ function acreditarComprasPendientes(PDO $pdo, int $clienteId, string $dni): int 
     $dni = normalizarDocumento($dni);
     if (!documentoValido($dni)) return 0;
 
-    $cfgStmt = $pdo->prepare('SELECT puntos_activo, puntos_por_sol FROM config WHERE id = ?');
+    $cfgStmt = $pdo->prepare('SELECT puntos_activo, puntos_por_sol, fuente_compras_tienda FROM config WHERE id = ?');
     $cfgStmt->execute([TIENDA_ID]);
     $cfg = $cfgStmt->fetch();
     if (!$cfg || !$cfg['puntos_activo']) return 0;
+    // Fuente única: con el CRM, las compras de tienda llegan como saldo del padrón
+    // (crmVincularCliente + validación); acreditar aquí las contaría dos veces.
+    // Las pendientes se quedan pendientes.
+    if (($cfg['fuente_compras_tienda'] ?? 'manual') === 'crm') return 0;
 
-    $pend = $pdo->prepare("SELECT id, monto, comprobante FROM compras_tienda WHERE tienda_id = ? AND dni = ? AND estado = 'pendiente' FOR UPDATE");
+    $pend =$pdo->prepare("SELECT id, monto, comprobante FROM compras_tienda WHERE tienda_id = ? AND dni = ? AND estado = 'pendiente' FOR UPDATE");
     $total = 0;
     $pdo->beginTransaction();
     try {

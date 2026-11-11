@@ -63,7 +63,8 @@ function clienteRegistrar(PDO $pdo, array $d): array {
     $apellidos = trim($d['apellidos'] ?? '');
     $dni       = normalizarDocumento($d['dni'] ?? '');
     $email     = trim($d['email'] ?? '');
-    $celular   = trim($d['celular'] ?? '');
+    // "987-654-321", "(01) 987 6543": se quitan espacios, guiones, puntos y paréntesis
+    $celular   = preg_replace('/[\s.\-()]+/', '', (string) ($d['celular'] ?? ''));
     $direccion = trim($d['direccion'] ?? '');
     $distrito  = trim($d['distrito'] ?? '');
     $ciudad    = trim($d['ciudad'] ?? 'Lima');
@@ -75,7 +76,7 @@ function clienteRegistrar(PDO $pdo, array $d): array {
     if (!documentoValido($dni)) {
         return ['ok' => false, 'error' => 'Ingresa un DNI de 8 dígitos o un carné de extranjería válido.'];
     }
-    if (!preg_match('/^\+?[\d\s]{9,15}$/', $celular)) {
+    if (!preg_match('/^\+?\d{9,15}$/', $celular)) {
         return ['ok' => false, 'error' => 'Ingresa un número de celular válido.'];
     }
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
@@ -141,6 +142,9 @@ function clienteAsignarDni(PDO $pdo, int $clienteId, string $dni): array {
     $actual->execute([$clienteId]);
     $fila = $actual->fetch();
     if (!$fila) return ['ok' => false, 'error' => 'Cuenta no encontrada.'];
+    if ($fila['activo'] !== true) {
+        return ['ok' => false, 'error' => 'Esta cuenta está desactivada: no se puede registrar un DNI.'];
+    }
     if (trim((string) $fila['dni']) !== '') {
         return ['ok' => false, 'error' => 'Tu cuenta ya tiene un DNI registrado.'];
     }
@@ -163,6 +167,20 @@ function clienteAsignarDni(PDO $pdo, int $clienteId, string $dni): array {
     }
     $fila['dni'] = $dni;
     return ['ok' => true, 'cliente' => $fila, 'acreditados' => (int) $acreditados];
+}
+
+// Activa o desactiva una cuenta desde el panel (admin/api.php toggle_cliente).
+// Una cuenta anonimizada (anonimizarCliente) no se puede reactivar.
+function clienteCambiarActivo(PDO $pdo, int $clienteId, bool $activo): array {
+    $st = $pdo->prepare('SELECT email FROM clientes WHERE id = ?');
+    $st->execute([$clienteId]);
+    $email = $st->fetchColumn();
+    if ($email === false) return ['ok' => false, 'error' => 'Cliente no encontrado.'];
+    if ($activo && preg_match('/^anonimizado-\d+@invalid\.local$/i', (string) $email)) {
+        return ['ok' => false, 'error' => 'Esta cuenta fue anonimizada: no se puede reactivar.'];
+    }
+    $pdo->prepare('UPDATE clientes SET activo = ? WHERE id = ?')->execute([$activo ? 't' : 'f', $clienteId]);
+    return ['ok' => true];
 }
 
 // Pedido de eliminación del titular (spec §8): borra los datos personales de la

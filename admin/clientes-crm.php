@@ -84,7 +84,14 @@ if ($accion === 'previsualizar') {
         $token = bin2hex(random_bytes(16));
         $ruta  = crmCargaRutaTemporal($token);
         $json  = json_encode(['validas' => $prep['validas'], 'meta' => $meta], JSON_UNESCAPED_UNICODE);
-        if ($json === false || file_put_contents($ruta, $json) === false) {
+        // umask 0077: el archivo nace sin permisos para grupo/otros (antes del chmod)
+        $umaskPrevio = umask(0077);
+        try {
+            $guardado = $json !== false && file_put_contents($ruta, $json) !== false;
+        } finally {
+            umask($umaskPrevio);
+        }
+        if (!$guardado) {
             @unlink($ruta);
             throw new RuntimeException('No se pudo guardar la vista previa en el servidor. Inténtalo de nuevo.');
         }

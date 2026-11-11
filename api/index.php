@@ -487,20 +487,21 @@ try {
                 break;
             }
 
-            $cs = $pdo->prepare('SELECT puntos_saldo FROM clientes WHERE id = ?');
-            $cs->execute([clienteId()]);
-            $saldo = (int) $cs->fetchColumn();
-            if ($saldo < intval($recompensa['costo_puntos'])) {
-                echo json_encode(['success' => false, 'error' => 'No tienes suficientes puntos para esta recompensa.']);
-                break;
-            }
-
             $codigoCupon = generarCodigoCuponUnico($pdo);
             $expiraAt    = intval($recompensa['vigencia_dias']) > 0
                 ? date('Y-m-d H:i:s', strtotime('+' . intval($recompensa['vigencia_dias']) . ' days'))
                 : null;
 
             $pdo->beginTransaction();
+            // Saldo bloqueado hasta el commit: dos canjes simultáneos no gastan de más
+            $cs = $pdo->prepare('SELECT puntos_saldo FROM clientes WHERE id = ? FOR UPDATE');
+            $cs->execute([clienteId()]);
+            $saldo = (int) $cs->fetchColumn();
+            if ($saldo < intval($recompensa['costo_puntos'])) {
+                $pdo->rollBack();
+                echo json_encode(['success' => false, 'error' => 'No tienes suficientes puntos para esta recompensa.']);
+                break;
+            }
             $pdo->prepare('
                 INSERT INTO puntos_cupones
                     (codigo, cliente_id, recompensa_id, recompensa_nombre, tipo, valor, compra_minima, puntos_gastados, expira_at)

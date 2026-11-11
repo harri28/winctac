@@ -95,6 +95,9 @@ function audCelda($v) {
 $export = (string) ($_GET['export'] ?? '');
 if (in_array($export, ['cargas', 'conciliacion', 'bitacora'], true)) {
     header('Content-Type: text/csv; charset=utf-8');
+    // Datos personales: que ni el navegador ni un proxy guarden copia
+    header('Cache-Control: no-store');
+    header('Pragma: no-cache');
     header('Content-Disposition: attachment; filename="auditoria_' . $export . '_' . date('Y-m-d') . '.csv"');
     $out = fopen('php://output', 'w');
     fwrite($out, "\xEF\xBB\xBF");

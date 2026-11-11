@@ -158,7 +158,7 @@ $logueado = clienteLogueado();
                            value="<?= htmlspecialchars($cliente['celular'] ?? '') ?>" placeholder="999 999 999">
                 </div>
                 <div class="form-group">
-                    <label class="form-label">DNI <span style="color:var(--text-muted);font-size:.75rem">(opcional)</span></label>
+                    <label class="form-label">DNI <span style="color:var(--text-muted);font-size:.75rem">(obligatorio si creas una cuenta)</span></label>
                     <input class="form-control" id="f-dni" maxlength="15"
                            value="<?= htmlspecialchars($cliente['dni'] ?? '') ?>" placeholder="12345678">
                 </div>

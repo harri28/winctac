@@ -328,10 +328,11 @@ try {
         // ── CLIENTES ─────────────────────────────────────────
         case 'toggle_cliente':
             $body   = json_decode(file_get_contents('php://input'), true);
+            require_once __DIR__ . '/../includes/identidad.php';
             $id     = intval($body['id'] ?? 0);
-            $activo = ($body['activo'] ?? true) ? 't' : 'f';
-            $pdo->prepare('UPDATE clientes SET activo = ? WHERE id = ?')->execute([$activo, $id]);
-            echo json_encode(['success' => true]);
+            // Una cuenta anonimizada no se reactiva (clienteCambiarActivo lo rechaza)
+            $r = clienteCambiarActivo($pdo, $id, (bool) ($body['activo'] ?? true));
+            echo json_encode($r['ok'] ? ['success' => true] : ['success' => false, 'error' => $r['error']]);
             break;
 
         // Pedido de eliminación del titular (spec §8). El admin confirma
@@ -359,7 +360,9 @@ try {
 
         case 'detalle_cliente':
             $id = intval($_GET['id'] ?? 0);
-            $c  = $pdo->prepare('SELECT * FROM clientes WHERE id = ?');
+            // Columnas explícitas: nunca password_hash
+            $c  = $pdo->prepare('SELECT id, nombre, apellidos, dni, email, celular, direccion, distrito, ciudad, activo, puntos_saldo, created_at
+                FROM clientes WHERE id = ?');
             $c->execute([$id]);
             $cliente = $c->fetch();
             $p       = $pdo->prepare('SELECT codigo, total, estado, created_at FROM pedidos WHERE cliente_id = ? ORDER BY created_at DESC LIMIT 20');
