@@ -4,6 +4,7 @@
 // ============================================================
 require_once __DIR__ . '/../../config/app.php';
 require_once __DIR__ . '/../../config/database.php';
+require_once __DIR__ . '/roles.php';
 require_once __DIR__ . '/secciones.php';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !csrfTokenValido($_POST['csrf_token'] ?? null)) {
@@ -20,7 +21,7 @@ function requireAdmin(): void {
     // Multi-tenant: la sesión puede venir de otro hostname/tienda (ej. si el
     // navegador conserva una cookie de otra tienda) — se revalida que el
     // admin logueado en verdad pertenezca a TIENDA_ID, no solo que exista sesión.
-    $stmt = getDB()->prepare('SELECT 1 FROM admin_usuarios WHERE id = ? AND tienda_id = ?');
+    $stmt = getDB()->prepare('SELECT 1 FROM admin_usuarios WHERE id = ? AND tienda_id = ? AND activo = TRUE');
     $stmt->execute([$_SESSION['admin_id'], TIENDA_ID]);
     if (!$stmt->fetchColumn()) {
         session_destroy();
@@ -33,6 +34,8 @@ function requireAdmin(): void {
 requireAdmin();
 
 $adminPage = $adminPage ?? '';
+restringirCajero($adminPage);
+$esCajero = adminRol() === 'cajero';
 $cfg       = getShopConfig();
 $shopName  = htmlspecialchars($cfg['nombre_tienda'] ?? 'Mi Tienda');
 $faviconOk = !empty($cfg['logo_path']) && file_exists(UPLOADS_PATH . '/' . $cfg['logo_path']);
@@ -157,9 +160,15 @@ document.addEventListener('click', function (event) {
     </div>
 
     <nav class="admin-nav">
+        <?php if ($esCajero): ?>
+        <a href="<?= BASE_URL ?>/admin/validar-cliente.php" class="<?= $adminPage === 'validar_cliente' ? 'active' : '' ?>">
+            <i class="fas fa-id-card"></i> Validar en caja
+        </a>
+        <?php else: ?>
         <a href="<?= BASE_URL ?>/admin/index.php" class="<?= $adminPage === 'dashboard' ? 'active' : '' ?>">
             <i class="fas fa-tachometer-alt"></i> Dashboard
         </a>
+        <?php endif; ?>
 
         <?php
         $adminMenu = [
@@ -186,6 +195,7 @@ document.addEventListener('click', function (event) {
             adminSeccionMenu('configuracion'),
         ];
 
+        if ($esCajero) $adminMenu = [];
         foreach ($adminMenu as $item):
             if ($item['type'] === 'link'):
                 $active = in_array($adminPage, $item['pages'] ?? [$item['page']], true);

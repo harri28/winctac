@@ -9,6 +9,8 @@ if (empty($_SESSION['admin_id'])) {
     header('Location: ' . BASE_URL . '/admin/login.php');
     exit;
 }
+require_once __DIR__ . '/includes/roles.php';
+restringirCajero('banners_flotantes');
 
 $pdo = getDB();
 

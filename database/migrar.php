@@ -423,6 +423,19 @@ $migraciones = [
     'puntos_movimientos_compra_tienda' => "ALTER TABLE puntos_movimientos ADD COLUMN IF NOT EXISTS compra_tienda_id INTEGER REFERENCES compras_tienda(id)",
     'clientes_dni_idx'                => "CREATE INDEX IF NOT EXISTS clientes_dni_idx ON clientes (dni)",
 
+    // ── Roles del panel y bitácora de acciones sensibles
+    'admin_usuarios_rol'              => "ALTER TABLE admin_usuarios ADD COLUMN IF NOT EXISTS rol VARCHAR(20) NOT NULL DEFAULT 'admin' CHECK (rol IN ('admin','cajero'))",
+    'auditoria_eventos'               => "CREATE TABLE IF NOT EXISTS auditoria_eventos (
+        id SERIAL PRIMARY KEY,
+        tienda_id INTEGER NOT NULL REFERENCES tiendas(id),
+        admin_id INTEGER REFERENCES admin_usuarios(id),
+        accion VARCHAR(40) NOT NULL,
+        entidad VARCHAR(40) NOT NULL,
+        entidad_id INTEGER,
+        detalle TEXT DEFAULT '',
+        created_at TIMESTAMP DEFAULT NOW()
+    )",
+
     // ── Importar productos (Excel "Listado de precios"): columnas que el
     // listado trae y el catálogo no guardaba. codigo_barras ← "Catálogo"
     // (EAN), precio_minimo ← "MINIMO Precio S/" = costo × (1 + % mínimo).

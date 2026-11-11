@@ -10,6 +10,8 @@
 // Estructura: clave => [título, ícono, [adminPage => [archivo, ícono, etiqueta]]]
 // ============================================================
 
+require_once __DIR__ . '/roles.php';
+
 const ADMIN_SECCIONES = [
     'fidelizacion' => ['Fidelización', 'fa-gift', [
         'puntos'         => ['puntos.php',         'fa-star',          'Programa de puntos'],
@@ -25,6 +27,7 @@ const ADMIN_SECCIONES = [
         'banners_popup'     => ['banners-popup.php',     'fa-window-maximize',    'Banners pop-up'],
         'banners_flotantes' => ['banners-flotantes.php', 'fa-envelope-open-text', 'Banners flotantes'],
         'portal_web'        => ['portal-web.php',        'fa-globe',              'Portal Web'],
+        'usuarios'          => ['usuarios.php',          'fa-user-shield',        'Usuarios'],
     ]],
 ];
 
@@ -41,6 +44,8 @@ function adminSeccionTabs(string $seccion): void {
     global $adminPage;
     static $estilos = false;
     [$titulo, $icono, $tabs] = ADMIN_SECCIONES[$seccion];
+    // Un cajero solo ve las pestañas de CAJERO_PAGINAS.
+    if (adminRol() === 'cajero') $tabs = array_intersect_key($tabs, array_flip(CAJERO_PAGINAS));
     if (!$estilos) {
         $estilos = true; ?>
 <style>

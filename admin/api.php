@@ -24,6 +24,8 @@ if (!adminLogueado()) {
     echo json_encode(['success' => false, 'error' => 'No autorizado']);
     exit;
 }
+require_once __DIR__ . '/includes/roles.php';
+requireAdminSoloRol(true); // el cajero no usa esta API
 
 $pdo    = getDB();
 

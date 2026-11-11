@@ -147,3 +147,9 @@ function clienteAsignarDni(PDO $pdo, int $clienteId, string $dni): array {
     $fila['dni'] = $dni;
     return ['ok' => true, 'cliente' => $fila, 'acreditados' => (int) $acreditados];
 }
+
+// Bitácora (solo inserción). $detalle se guarda como JSON.
+function registrarEvento(PDO $pdo, ?int $adminId, string $accion, string $entidad, ?int $entidadId, array $detalle = []): void {
+    $pdo->prepare('INSERT INTO auditoria_eventos (tienda_id, admin_id, accion, entidad, entidad_id, detalle) VALUES (?, ?, ?, ?, ?, ?)')
+        ->execute([TIENDA_ID, $adminId, $accion, $entidad, $entidadId, json_encode($detalle, JSON_UNESCAPED_UNICODE)]);
+}

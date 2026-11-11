@@ -22,8 +22,21 @@ CREATE TABLE IF NOT EXISTS admin_usuarios (
     email VARCHAR(150) NOT NULL,
     password_hash VARCHAR(255) NOT NULL,
     activo BOOLEAN DEFAULT TRUE,
+    rol VARCHAR(20) NOT NULL DEFAULT 'admin' CHECK (rol IN ('admin','cajero')),
     created_at TIMESTAMP DEFAULT NOW(),
     UNIQUE(tienda_id, email)
+);
+
+-- Bitácora de acciones sensibles (solo inserción)
+CREATE TABLE IF NOT EXISTS auditoria_eventos (
+    id SERIAL PRIMARY KEY,
+    tienda_id INTEGER NOT NULL REFERENCES tiendas(id),
+    admin_id INTEGER REFERENCES admin_usuarios(id),
+    accion VARCHAR(40) NOT NULL,
+    entidad VARCHAR(40) NOT NULL,
+    entidad_id INTEGER,
+    detalle TEXT DEFAULT '',
+    created_at TIMESTAMP DEFAULT NOW()
 );
 
 -- Clientes registrados

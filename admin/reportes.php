@@ -3,6 +3,8 @@ require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../config/database.php';
 
 if (empty($_SESSION['admin_id'])) { http_response_code(403); exit('No autorizado'); }
+require_once __DIR__ . '/includes/roles.php';
+requireAdminSoloRol();
 
 $pdo = getDB();
 
