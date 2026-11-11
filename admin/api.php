@@ -334,6 +334,29 @@ try {
             echo json_encode(['success' => true]);
             break;
 
+        // Pedido de eliminación del titular (spec §8). El admin confirma
+        // escribiendo el DNI de la cuenta (o su correo, si no tiene DNI).
+        case 'anonimizar_cliente':
+            require_once __DIR__ . '/../includes/identidad.php';
+            $body = json_decode(file_get_contents('php://input'), true);
+            $id   = intval($body['id'] ?? 0);
+            $conf = trim((string) ($body['confirmacion'] ?? ''));
+            $c = $pdo->prepare('SELECT dni, email FROM clientes WHERE id = ?');
+            $c->execute([$id]);
+            $cli = $c->fetch();
+            if (!$cli) { echo json_encode(['success' => false, 'error' => 'Cliente no encontrado.']); break; }
+            $coincide = trim((string) $cli['dni']) !== ''
+                ? normalizarDocumento($conf) === normalizarDocumento((string) $cli['dni'])
+                : strcasecmp($conf, (string) $cli['email']) === 0;
+            if (!$coincide) {
+                echo json_encode(['success' => false, 'error' => trim((string) $cli['dni']) !== ''
+                    ? 'El DNI escrito no coincide con el de la cuenta.' : 'El correo escrito no coincide con el de la cuenta.']);
+                break;
+            }
+            anonimizarCliente($pdo, $id, (int) $_SESSION['admin_id']);
+            echo json_encode(['success' => true]);
+            break;
+
         case 'detalle_cliente':
             $id = intval($_GET['id'] ?? 0);
             $c  = $pdo->prepare('SELECT * FROM clientes WHERE id = ?');

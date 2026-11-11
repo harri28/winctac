@@ -391,7 +391,7 @@ function reportUrl($tab, $desde, $hasta, $extra = '') {
 $estadoColors = ['pendiente' => '#f59e0b', 'confirmado' => '#3b82f6', 'enviado' => '#8b5cf6', 'entregado' => '#10b981', 'cancelado' => '#ef4444'];
 $estadoLabels = ['pendiente' => 'Pendiente', 'confirmado' => 'Confirmado', 'enviado' => 'Enviado', 'entregado' => 'Entregado', 'cancelado' => 'Cancelado'];
 $pagoColors   = ['billetera' => '#7c3aed', 'pos' => '#0e7490', 'efectivo' => '#16a34a'];
-$tipoMovLabel = ['ganado' => 'Ganado', 'canjeado' => 'Canjeado', 'revertido' => 'Revertido', 'ajuste_admin' => 'Ajuste'];
+$tipoMovLabel = ['ganado' => 'Ganado', 'canjeado' => 'Canjeado', 'revertido' => 'Revertido', 'ajuste_admin' => 'Ajuste', 'saldo_crm' => 'Saldo CRM'];
 $pagoLabels   = ['billetera' => 'Billetera digital', 'pos' => 'POS', 'efectivo' => 'Efectivo', 'yape' => 'Yape', 'plin' => 'Plin', 'transferencia' => 'Transferencia'];
 
 // ── Gráficos (Chart.js) ──────────────────────────────────────

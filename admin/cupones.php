@@ -64,7 +64,7 @@ $cupones = $pdo->query("
     LIMIT 100
 ")->fetchAll();
 
-$tipoLabel = ['ganado' => 'Ganado', 'canjeado' => 'Canjeado', 'revertido' => 'Revertido', 'ajuste_admin' => 'Ajuste admin'];
+$tipoLabel = ['ganado' => 'Ganado', 'canjeado' => 'Canjeado', 'revertido' => 'Revertido', 'ajuste_admin' => 'Ajuste admin', 'saldo_crm' => 'Saldo CRM'];
 $estadoBadge = ['activo' => ['#dcfce7', '#166534'], 'usado' => ['#f1f5f9', '#475569'], 'vencido' => ['#fee2e2', '#991b1b']];
 ?>
 

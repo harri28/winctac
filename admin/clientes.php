@@ -28,6 +28,8 @@ $clientes = $pdo->prepare("
 $clientes->execute($params);
 $clientes = $clientes->fetchAll();
 
+$esAdminRol = adminRol() === 'admin';
+
 $totals = $pdo->query("
     SELECT COUNT(*) AS total,
            COUNT(*) FILTER (WHERE activo = TRUE) AS activos
@@ -122,6 +124,12 @@ $totals = $pdo->query("
                             title="<?= $c['activo'] ? 'Desactivar' : 'Activar' ?>">
                         <i class="fas fa-<?= $c['activo'] ? 'ban' : 'check' ?>"></i>
                     </button>
+                    <?php if ($esAdminRol && $c['email'] !== 'anonimizado-' . $c['id'] . '@invalid.local'): ?>
+                    <button onclick="anonimizarCliente(<?= (int) $c['id'] ?>, <?= trim((string) $c['dni']) !== '' ? 'true' : 'false' ?>)"
+                            class="btn btn-secondary" style="padding:5px 10px;font-size:.75rem;color:var(--danger)" title="Anonimizar (pedido de eliminación de datos)">
+                        <i class="fas fa-user-slash"></i>
+                    </button>
+                    <?php endif; ?>
                 </div>
             </td>
         </tr>
@@ -158,6 +166,24 @@ async function toggleCliente(id, activo) {
     });
     const data = await res.json();
     if (data.success) { showToast('Cliente actualizado', 'success'); setTimeout(() => location.reload(), 700); }
+    else showToast(data.error, 'error');
+}
+
+// Pedido de eliminación del titular: borra sus datos personales y desactiva la
+// cuenta (los movimientos de puntos se conservan). Se confirma escribiendo el DNI.
+async function anonimizarCliente(id, tieneDni) {
+    const pide = tieneDni ? 'el DNI' : 'el correo';
+    const conf = prompt(`Anonimizar esta cuenta borra su nombre, correo, celular, dirección y DNI, y la desactiva. No se puede deshacer.
+
+Para confirmar, escribe ${pide} de la cuenta:`);
+    if (conf === null || conf.trim() === '') return;
+    const res  = await fetch(window.BASE_URL + '/admin/api.php?action=anonimizar_cliente', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({id, confirmacion: conf.trim()})
+    });
+    const data = await res.json();
+    if (data.success) { showToast('Cuenta anonimizada', 'success'); setTimeout(() => location.reload(), 700); }
     else showToast(data.error, 'error');
 }
 

@@ -165,6 +165,69 @@ function clienteAsignarDni(PDO $pdo, int $clienteId, string $dni): array {
     return ['ok' => true, 'cliente' => $fila, 'acreditados' => (int) $acreditados];
 }
 
+// Pedido de eliminación del titular (spec §8): borra los datos personales de la
+// cuenta y la desactiva. Los movimientos de puntos se conservan. Las filas del
+// padrón CRM vinculadas (de cualquier tienda) se desvinculan y pierden la
+// validación: vuelven a `sin_cuenta` con constancia en nota_validacion y en la
+// bitácora. crm_saldos no se toca: lo acreditado sigue pagado a esta cuenta, así
+// que si la persona vuelve a registrarse con su DNI no lo cobra de nuevo y lo
+// retenido o futuro espera una validación nueva. Solo un usuario `admin`.
+// Lanza RuntimeException (mensaje para el panel) si no procede.
+function anonimizarCliente(PDO $pdo, int $clienteId, int $adminId): void {
+    $propia = !$pdo->inTransaction();
+    if ($propia) $pdo->beginTransaction();
+    try {
+        $st = $pdo->prepare('SELECT rol FROM admin_usuarios WHERE id = ? AND tienda_id = ? AND activo = TRUE');
+        $st->execute([$adminId, TIENDA_ID]);
+        if ($st->fetchColumn() !== 'admin') throw new RuntimeException('No tienes permiso: solo un administrador puede anonimizar una cuenta.');
+
+        // Espera a una carga del CRM en curso (que puede acreditar a esta cuenta)
+        $pdo->exec('LOCK TABLE crm_cargas IN SHARE MODE');
+        $st = $pdo->prepare('SELECT id, email, puntos_saldo FROM clientes WHERE id = ? FOR UPDATE');
+        $st->execute([$clienteId]);
+        $c = $st->fetch(PDO::FETCH_ASSOC);
+        if (!$c) throw new RuntimeException('Cliente no encontrado.');
+        $emailAnonimo = "anonimizado-$clienteId@invalid.local";
+        if ($c['email'] === $emailAnonimo) throw new RuntimeException('Esta cuenta ya fue anonimizada.');
+
+        $pdo->prepare("UPDATE clientes SET nombre = 'Cliente anonimizado', apellidos = '', celular = '', direccion = '', distrito = '',
+                dni = '', email = ?, password_hash = ?, activo = FALSE WHERE id = ?")
+            ->execute([$emailAnonimo, password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT), $clienteId]);
+
+        $ahora = $pdo->query("SELECT to_char(NOW(), 'YYYY-MM-DD HH24:MI')")->fetchColumn();
+        $st = $pdo->prepare('SELECT id, tienda_id, estado, validado_por, validado_at, nota_validacion
+            FROM crm_clientes WHERE cliente_id = ? ORDER BY id FOR UPDATE');
+        $st->execute([$clienteId]);
+        $filas = $st->fetchAll(PDO::FETCH_ASSOC);
+        $upd = $pdo->prepare("UPDATE crm_clientes SET cliente_id = NULL, estado = 'sin_cuenta', coincidencia_nombre = NULL,
+                validado_por = NULL, validado_at = NULL, nota_validacion = ?, updated_at = NOW() WHERE id = ?");
+        // Evento en la bitácora de la tienda de cada fila
+        $ev = $pdo->prepare("INSERT INTO auditoria_eventos (tienda_id, admin_id, accion, entidad, entidad_id, detalle)
+            VALUES (?, ?, 'crm_desvincular', 'crm_cliente', ?, ?)");
+        foreach ($filas as $f) {
+            $validadoPor = $f['validado_por'] === null ? null : (int) $f['validado_por'];
+            $linea = sprintf('Cuenta anonimizada el %s por admin #%d: la cuenta #%d se desvinculó (estado anterior %s%s).',
+                $ahora, $adminId, $clienteId, $f['estado'],
+                $validadoPor ? "; validado por admin #$validadoPor el " . $f['validado_at'] : '');
+            $upd->execute([trim($f['nota_validacion'] . "\n" . $linea), $f['id']]);
+            $ev->execute([(int) $f['tienda_id'], $adminId, (int) $f['id'], json_encode([
+                'motivo' => 'anonimizacion', 'cliente_anterior' => $clienteId, 'estado_anterior' => $f['estado'],
+                'validado_por_anterior' => $validadoPor, 'validado_at_anterior' => $f['validado_at'],
+            ], JSON_UNESCAPED_UNICODE)]);
+        }
+
+        // Sin datos personales: solo ids y saldo
+        registrarEvento($pdo, $adminId, 'cliente_anonimizar', 'cliente', $clienteId, [
+            'crm_clientes' => array_map(fn($f) => (int) $f['id'], $filas), 'puntos_saldo' => (int) $c['puntos_saldo'],
+        ]);
+
+        if ($propia) $pdo->commit();
+    } catch (Throwable $e) {
+        if ($propia && $pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+}
+
 // Bitácora (solo inserción). $detalle se guarda como JSON.
 function registrarEvento(PDO $pdo, ?int $adminId, string $accion, string $entidad, ?int $entidadId, array $detalle = []): void {
     $pdo->prepare('INSERT INTO auditoria_eventos (tienda_id, admin_id, accion, entidad, entidad_id, detalle) VALUES (?, ?, ?, ?, ?, ?)')

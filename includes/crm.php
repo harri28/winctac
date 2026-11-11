@@ -590,3 +590,152 @@ function crmReabrir(PDO $pdo, int $crmClienteId, int $adminId, string $nota): vo
         throw $e;
     }
 }
+
+// ── Auditoría: conciliación y pasivo (spec §7) ──────────────
+//
+// Los cuatro controles, en el orden de la spec. Cada uno devuelve
+// ['control' => nombre, 'ok' => bool, 'diferencias' => [filas], 'resumen' => texto].
+// `clientes` y `puntos_movimientos` son globales (sin tienda); los tramos y las
+// cargas se filtran por TIENDA_ID.
+function crmConciliacion(PDO $pdo): array {
+    $controles = [];
+
+    // 1. Por cliente: saldo = suma de sus movimientos
+    $dif = [];
+    $st = $pdo->query('SELECT c.id, c.nombre, c.apellidos, c.email, c.puntos_saldo, COALESCE(m.suma, 0) AS suma
+        FROM clientes c
+        LEFT JOIN (SELECT cliente_id, SUM(puntos) AS suma FROM puntos_movimientos GROUP BY cliente_id) m ON m.cliente_id = c.id
+        WHERE c.puntos_saldo <> COALESCE(m.suma, 0)
+        ORDER BY c.id');
+    foreach ($st as $r) {
+        $dif[] = [
+            'cliente_id' => (int) $r['id'],
+            'cliente' => trim($r['nombre'] . ' ' . $r['apellidos']) . ' <' . $r['email'] . '>',
+            'saldo' => (int) $r['puntos_saldo'], 'suma_movimientos' => (int) $r['suma'],
+            'diferencia' => (int) $r['puntos_saldo'] - (int) $r['suma'],
+        ];
+    }
+    $n = (int) $pdo->query('SELECT COUNT(*) FROM clientes')->fetchColumn();
+    $controles[] = ['control' => 'Saldo de cada cliente = suma de sus movimientos de puntos', 'ok' => !$dif, 'diferencias' => $dif,
+        'resumen' => number_format($n) . ' cuenta(s) revisada(s), ' . count($dif) . ' con diferencia.'];
+
+    // 2. Puntos de tramos acreditados = movimientos saldo_crm (tramo por tramo)
+    $dif = [];
+    $st = $pdo->prepare("SELECT s.id, cc.dni, s.estado, s.puntos, s.movimiento_id, m.id AS mov_id, m.puntos AS mov_puntos
+        FROM crm_saldos s
+        JOIN crm_clientes cc ON cc.id = s.crm_cliente_id
+        LEFT JOIN puntos_movimientos m ON m.tipo = 'saldo_crm' AND m.crm_saldo_id = s.id
+        WHERE cc.tienda_id = ? AND (
+              (s.estado = 'acreditado' AND (m.id IS NULL OR m.id <> s.movimiento_id OR m.puntos <> s.puntos))
+           OR (s.estado <> 'acreditado' AND (m.id IS NOT NULL OR s.movimiento_id IS NOT NULL)))
+        ORDER BY s.id");
+    $st->execute([TIENDA_ID]);
+    foreach ($st as $r) {
+        if ($r['estado'] !== 'acreditado') $problema = 'Tramo ' . $r['estado'] . ' con movimiento de puntos';
+        elseif ($r['mov_id'] === null) $problema = 'Tramo acreditado sin movimiento saldo_crm';
+        elseif ((int) $r['mov_id'] !== (int) $r['movimiento_id']) $problema = 'El movimiento del tramo no es el que apunta a él';
+        else $problema = 'Los puntos del movimiento no coinciden con los del tramo';
+        $dif[] = [
+            'tramo_id' => (int) $r['id'], 'dni' => $r['dni'], 'estado' => $r['estado'], 'puntos_tramo' => (int) $r['puntos'],
+            'movimiento_id' => $r['mov_id'] === null ? null : (int) $r['mov_id'],
+            'puntos_movimiento' => $r['mov_puntos'] === null ? null : (int) $r['mov_puntos'], 'problema' => $problema,
+        ];
+    }
+    // Movimientos saldo_crm que no apuntan a ningún tramo
+    foreach ($pdo->query("SELECT id, cliente_id, puntos FROM puntos_movimientos WHERE tipo = 'saldo_crm' AND crm_saldo_id IS NULL ORDER BY id") as $r) {
+        $dif[] = [
+            'tramo_id' => null, 'dni' => '', 'estado' => '', 'puntos_tramo' => null, 'movimiento_id' => (int) $r['id'],
+            'puntos_movimiento' => (int) $r['puntos'], 'problema' => 'Movimiento saldo_crm sin tramo (cliente #' . (int) $r['cliente_id'] . ')',
+        ];
+    }
+    $st = $pdo->prepare("SELECT COALESCE(SUM(s.puntos) FILTER (WHERE s.estado = 'acreditado'), 0) AS tramos,
+            COALESCE((SELECT SUM(m.puntos) FROM puntos_movimientos m JOIN crm_saldos s2 ON s2.id = m.crm_saldo_id
+                      JOIN crm_clientes c2 ON c2.id = s2.crm_cliente_id WHERE m.tipo = 'saldo_crm' AND c2.tienda_id = ?), 0) AS movs
+        FROM crm_saldos s JOIN crm_clientes cc ON cc.id = s.crm_cliente_id WHERE cc.tienda_id = ?");
+    $st->execute([TIENDA_ID, TIENDA_ID]);
+    $t = $st->fetch();
+    $controles[] = ['control' => 'Puntos de tramos acreditados = movimientos saldo_crm', 'ok' => !$dif, 'diferencias' => $dif,
+        'resumen' => number_format((int) $t['tramos']) . ' punto(s) en tramos acreditados; ' . number_format((int) $t['movs']) . ' en movimientos saldo_crm.'];
+
+    // 3. Por carga: puntos_generados = suma de sus tramos
+    $dif = [];
+    $st = $pdo->prepare('SELECT cg.id, cg.fecha_corte, cg.referencia, cg.puntos_generados, COALESCE(SUM(s.puntos), 0) AS suma
+        FROM crm_cargas cg LEFT JOIN crm_saldos s ON s.carga_id = cg.id
+        WHERE cg.tienda_id = ?
+        GROUP BY cg.id
+        HAVING cg.puntos_generados <> COALESCE(SUM(s.puntos), 0)
+        ORDER BY cg.id');
+    $st->execute([TIENDA_ID]);
+    foreach ($st as $r) {
+        $dif[] = [
+            'carga_id' => (int) $r['id'], 'fecha_corte' => $r['fecha_corte'], 'referencia' => $r['referencia'],
+            'puntos_generados' => (int) $r['puntos_generados'], 'suma_tramos' => (int) $r['suma'],
+            'diferencia' => (int) $r['puntos_generados'] - (int) $r['suma'],
+        ];
+    }
+    $st = $pdo->prepare('SELECT COUNT(*) FROM crm_cargas WHERE tienda_id = ?');
+    $st->execute([TIENDA_ID]);
+    $controles[] = ['control' => 'Puntos generados de cada carga = suma de sus tramos', 'ok' => !$dif, 'diferencias' => $dif,
+        'resumen' => number_format((int) $st->fetchColumn()) . ' carga(s) revisada(s), ' . count($dif) . ' con diferencia.'];
+
+    // 4. Ningún DNI con más de una cuenta; ningún tramo acreditado dos veces
+    $dif = [];
+    $st = $pdo->query("SELECT UPPER(regexp_replace(dni, '[\s.\-]', '', 'g')) AS dni, string_agg(id::text, ',' ORDER BY id) AS ids
+        FROM clientes WHERE dni <> ''
+        GROUP BY 1 HAVING COUNT(*) > 1 ORDER BY 1");
+    foreach ($st as $r) {
+        $dif[] = ['tipo' => 'dni_repetido', 'dni' => $r['dni'], 'clientes' => array_map('intval', explode(',', $r['ids'])), 'tramo_id' => null, 'movimientos' => []];
+    }
+    $st = $pdo->prepare("SELECT s.id, cc.dni, string_agg(m.id::text, ',' ORDER BY m.id) AS ids
+        FROM crm_saldos s
+        JOIN crm_clientes cc ON cc.id = s.crm_cliente_id
+        JOIN puntos_movimientos m ON m.crm_saldo_id = s.id
+        WHERE cc.tienda_id = ?
+        GROUP BY s.id, cc.dni HAVING COUNT(m.id) > 1 ORDER BY s.id");
+    $st->execute([TIENDA_ID]);
+    foreach ($st as $r) {
+        $dif[] = ['tipo' => 'tramo_repetido', 'dni' => $r['dni'], 'clientes' => [], 'tramo_id' => (int) $r['id'], 'movimientos' => array_map('intval', explode(',', $r['ids']))];
+    }
+    $controles[] = ['control' => 'Ningún DNI con más de una cuenta ni tramo acreditado dos veces', 'ok' => !$dif, 'diferencias' => $dif,
+        'resumen' => $dif ? count($dif) . ' caso(s) encontrado(s).' : 'Sin DNI repetidos ni tramos con más de un movimiento.'];
+
+    return $controles;
+}
+
+// Pasivo del saldo CRM de la tienda:
+//  - puntos_retenidos: tramos `retenido` (aún no liberados);
+//  - puntos_disponibles: lo acreditado por el CRM que el cliente aún no canjeó.
+//    Los puntos son fungibles, así que por cuenta se toma
+//    min(saldo actual, puntos saldo_crm recibidos): se supone que lo canjeado
+//    salió primero de los puntos de otro origen (cálculo prudente).
+// En soles, según la recompensa activa de tipo `monto` que más vale por punto
+// (puntos_recompensas es global, sin tienda); null si no hay ninguna.
+function crmPasivo(PDO $pdo): array {
+    $st = $pdo->prepare("SELECT COALESCE(SUM(s.puntos), 0) FROM crm_saldos s JOIN crm_clientes cc ON cc.id = s.crm_cliente_id
+        WHERE cc.tienda_id = ? AND s.estado = 'retenido'");
+    $st->execute([TIENDA_ID]);
+    $retenidos = (int) $st->fetchColumn();
+
+    $st = $pdo->prepare("SELECT COALESCE(SUM(LEAST(GREATEST(c.puntos_saldo, 0), x.crm)), 0)
+        FROM (SELECT m.cliente_id, SUM(m.puntos) AS crm
+              FROM puntos_movimientos m
+              JOIN crm_saldos s ON s.id = m.crm_saldo_id
+              JOIN crm_clientes cc ON cc.id = s.crm_cliente_id
+              WHERE m.tipo = 'saldo_crm' AND cc.tienda_id = ?
+              GROUP BY m.cliente_id) x
+        JOIN clientes c ON c.id = x.cliente_id");
+    $st->execute([TIENDA_ID]);
+    $disponibles = (int) $st->fetchColumn();
+
+    $spp = $pdo->query("SELECT MAX(valor / costo_puntos) FROM puntos_recompensas
+        WHERE activo = TRUE AND tipo = 'monto' AND costo_puntos > 0 AND valor > 0")->fetchColumn();
+    $spp = $spp === null || $spp === false ? null : (float) $spp;
+
+    return [
+        'puntos_retenidos' => $retenidos,
+        'puntos_disponibles' => $disponibles,
+        'soles_por_punto' => $spp,
+        'soles_retenidos' => $spp === null ? null : round($retenidos * $spp, 2),
+        'soles_disponibles' => $spp === null ? null : round($disponibles * $spp, 2),
+    ];
+}
