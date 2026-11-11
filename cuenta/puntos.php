@@ -7,6 +7,7 @@ require_once __DIR__ . '/../includes/auth_cliente.php';
 require_once __DIR__ . '/../config/database.php';
 
 require_once __DIR__ . '/../includes/puntos.php';
+require_once __DIR__ . '/../includes/identidad.php';
 
 requireClienteAuth();
 
@@ -15,23 +16,13 @@ requireClienteAuth();
 $dniMsg = '';
 $dniError = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['completar_dni'])) {
-    $pdo = getDB();
-    $dni = normalizarDocumento($_POST['dni'] ?? '');
-    $actual = $pdo->prepare('SELECT dni FROM clientes WHERE id = ?');
-    $actual->execute([clienteId()]);
-    $existe = $pdo->prepare("SELECT 1 FROM clientes WHERE UPPER(REPLACE(dni, ' ', '')) = ? AND id <> ?");
-    $existe->execute([$dni, clienteId()]);
-    if (trim((string) $actual->fetchColumn()) !== '') {
-        $dniError = 'Tu cuenta ya tiene un DNI registrado.';
-    } elseif (!documentoValido($dni)) {
-        $dniError = 'Ingresa un DNI de 8 dígitos o un carné de extranjería válido.';
-    } elseif ($existe->fetchColumn()) {
-        $dniError = 'Ese DNI ya está registrado en otra cuenta.';
-    } else {
-        $pdo->prepare('UPDATE clientes SET dni = ? WHERE id = ?')->execute([$dni, clienteId()]);
-        $acreditados = acreditarComprasPendientes($pdo, clienteId(), $dni);
+    $r = clienteAsignarDni(getDB(), clienteId(), $_POST['dni'] ?? '');
+    if ($r['ok']) {
+        $acreditados = $r['acreditados'];
         $dniMsg = 'DNI registrado. Desde ahora tus compras en tienda física también suman puntos.'
             . ($acreditados ? " Se acreditaron $acreditados puntos de compras anteriores." : '');
+    } else {
+        $dniError = $r['error'];
     }
 }
 

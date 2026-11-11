@@ -39,6 +39,22 @@ try {
     echo '<div class="err">✗ <strong>tiendas_table</strong>: ' . htmlspecialchars($e->getMessage()) . '</div>';
 }
 
+// ── DNI único en clientes: normaliza, detecta duplicados y recién entonces
+// crea el índice único (parcial: varias cuentas sin DNI pueden convivir).
+try {
+    $pdo->exec("UPDATE clientes SET dni = UPPER(regexp_replace(dni, '[\s.\-]', '', 'g')) WHERE dni <> UPPER(regexp_replace(dni, '[\s.\-]', '', 'g'))");
+    $dups = $pdo->query("SELECT dni, COUNT(*) AS n FROM clientes WHERE dni <> '' GROUP BY dni HAVING COUNT(*) > 1")->fetchAll();
+    if ($dups) {
+        $lista = array_map(fn($r) => $r['dni'] . ' (' . $r['n'] . ' cuentas)', $dups);
+        echo '<div class="err">✗ <strong>clientes_dni_unico</strong>: hay DNI duplicados, resuélvelos y vuelve a migrar: ' . htmlspecialchars(implode(', ', $lista)) . '</div>';
+    } else {
+        $pdo->exec("CREATE UNIQUE INDEX IF NOT EXISTS clientes_dni_unico ON clientes (dni) WHERE dni <> ''");
+        echo '<div class="ok">✓ <strong>clientes_dni_unico</strong> aplicada correctamente</div>';
+    }
+} catch (PDOException $e) {
+    echo '<div class="err">✗ <strong>clientes_dni_unico</strong>: ' . htmlspecialchars($e->getMessage()) . '</div>';
+}
+
 $migraciones = [
     'admin_usuarios_tienda_id'          => "ALTER TABLE admin_usuarios ADD COLUMN IF NOT EXISTS tienda_id INTEGER",
     'admin_usuarios_tienda_id_backfill' => "UPDATE admin_usuarios SET tienda_id = 1 WHERE tienda_id IS NULL",

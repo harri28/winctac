@@ -43,6 +43,8 @@ CREATE TABLE IF NOT EXISTS clientes (
     created_at TIMESTAMP DEFAULT NOW()
 );
 
+CREATE UNIQUE INDEX IF NOT EXISTS clientes_dni_unico ON clientes (dni) WHERE dni <> '';
+
 -- Empresas de envío
 CREATE TABLE IF NOT EXISTS empresas_envio (
     id SERIAL PRIMARY KEY,

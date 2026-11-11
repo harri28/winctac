@@ -42,3 +42,108 @@ function coincidenciaNombre(string $nombreWeb, string $nombreCrm): array {
     $puntaje = (int) round($compartidas / count($crm) * 100);
     return ['puntaje' => $puntaje, 'coincide' => $compartidas >= 2 && $puntaje >= 60];
 }
+
+// ============================================================
+// ALTA DE CLIENTES — validación + BD centralizadas (web y CRM)
+// ============================================================
+const CLIENTE_ERR_DNI_DUP   = 'Ya existe una cuenta con ese DNI. Inicia sesión o recupera tu acceso.';
+const CLIENTE_ERR_EMAIL_DUP = 'Ya existe una cuenta con ese correo electrónico.';
+
+// Traduce una violación de unicidad (23505) al mensaje que corresponde.
+function clienteErrorUnico(PDOException $e): ?string {
+    if ((string) $e->getCode() !== '23505') return null;
+    return stripos($e->getMessage(), 'clientes_dni_unico') !== false ? CLIENTE_ERR_DNI_DUP : CLIENTE_ERR_EMAIL_DUP;
+}
+
+// Crea la cuenta web. $d: nombre, apellidos, dni, email, celular, direccion,
+// distrito, ciudad, password (y opcional password2, que debe coincidir).
+// Devuelve ['ok'=>true,'cliente'=>fila] o ['ok'=>false,'error'=>mensaje].
+function clienteRegistrar(PDO $pdo, array $d): array {
+    $nombre    = trim($d['nombre'] ?? '');
+    $apellidos = trim($d['apellidos'] ?? '');
+    $dni       = normalizarDocumento($d['dni'] ?? '');
+    $email     = trim($d['email'] ?? '');
+    $celular   = trim($d['celular'] ?? '');
+    $direccion = trim($d['direccion'] ?? '');
+    $distrito  = trim($d['distrito'] ?? '');
+    $ciudad    = trim($d['ciudad'] ?? 'Lima');
+    $pass      = $d['password'] ?? '';
+
+    if (!$nombre || !$dni || !$email || !$celular || !$pass) {
+        return ['ok' => false, 'error' => 'Completa todos los campos requeridos.'];
+    }
+    if (!documentoValido($dni)) {
+        return ['ok' => false, 'error' => 'Ingresa un DNI de 8 dígitos o un carné de extranjería válido.'];
+    }
+    if (!preg_match('/^\+?[\d\s]{9,15}$/', $celular)) {
+        return ['ok' => false, 'error' => 'Ingresa un número de celular válido.'];
+    }
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        return ['ok' => false, 'error' => 'El correo electrónico no es válido.'];
+    }
+    if (strlen($pass) < 6) {
+        return ['ok' => false, 'error' => 'La contraseña debe tener al menos 6 caracteres.'];
+    }
+    if (isset($d['password2']) && $pass !== $d['password2']) {
+        return ['ok' => false, 'error' => 'Las contraseñas no coinciden.'];
+    }
+
+    $existe = $pdo->prepare('SELECT 1 FROM clientes WHERE email = ?');
+    $existe->execute([$email]);
+    if ($existe->fetch()) return ['ok' => false, 'error' => CLIENTE_ERR_EMAIL_DUP];
+    $existeDni = $pdo->prepare("SELECT 1 FROM clientes WHERE UPPER(regexp_replace(dni, '[\s.\-]', '', 'g')) = ?");
+    $existeDni->execute([$dni]);
+    if ($existeDni->fetch()) return ['ok' => false, 'error' => CLIENTE_ERR_DNI_DUP];
+
+    try {
+        $ins = $pdo->prepare('
+            INSERT INTO clientes (nombre, apellidos, dni, email, celular, direccion, distrito, ciudad, password_hash)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *
+        ');
+        $ins->execute([$nombre, $apellidos, $dni, $email, $celular, $direccion, $distrito, $ciudad, password_hash($pass, PASSWORD_DEFAULT)]);
+        $cliente = $ins->fetch();
+    } catch (PDOException $e) {
+        $msg = clienteErrorUnico($e);
+        if ($msg === null) throw $e;
+        return ['ok' => false, 'error' => $msg];
+    }
+
+    // Compras previas en tienda física con este DNI: se acreditan al afiliarse
+    acreditarComprasPendientes($pdo, (int) $cliente['id'], $dni);
+    if (function_exists('crmVincularCliente')) {
+        crmVincularCliente($pdo, (int) $cliente['id'], $dni, trim($nombre . ' ' . $apellidos));
+    }
+    return ['ok' => true, 'cliente' => $cliente];
+}
+
+// Completa el DNI de una cuenta que no lo tiene. Mismo contrato que clienteRegistrar();
+// en caso de éxito añade 'acreditados' (puntos acreditados por compras previas).
+function clienteAsignarDni(PDO $pdo, int $clienteId, string $dni): array {
+    $dni = normalizarDocumento($dni);
+    $actual = $pdo->prepare('SELECT * FROM clientes WHERE id = ?');
+    $actual->execute([$clienteId]);
+    $fila = $actual->fetch();
+    if (!$fila) return ['ok' => false, 'error' => 'Cuenta no encontrada.'];
+    if (trim((string) $fila['dni']) !== '') {
+        return ['ok' => false, 'error' => 'Tu cuenta ya tiene un DNI registrado.'];
+    }
+    if (!documentoValido($dni)) {
+        return ['ok' => false, 'error' => 'Ingresa un DNI de 8 dígitos o un carné de extranjería válido.'];
+    }
+    $otro = $pdo->prepare("SELECT 1 FROM clientes WHERE UPPER(regexp_replace(dni, '[\s.\-]', '', 'g')) = ? AND id <> ?");
+    $otro->execute([$dni, $clienteId]);
+    if ($otro->fetchColumn()) return ['ok' => false, 'error' => 'Ese DNI ya está registrado en otra cuenta.'];
+
+    try {
+        $pdo->prepare('UPDATE clientes SET dni = ? WHERE id = ?')->execute([$dni, $clienteId]);
+    } catch (PDOException $e) {
+        if (clienteErrorUnico($e) === null) throw $e;
+        return ['ok' => false, 'error' => 'Ese DNI ya está registrado en otra cuenta.'];
+    }
+    $acreditados = acreditarComprasPendientes($pdo, $clienteId, $dni);
+    if (function_exists('crmVincularCliente')) {
+        crmVincularCliente($pdo, $clienteId, $dni, trim($fila['nombre'] . ' ' . ($fila['apellidos'] ?? '')));
+    }
+    $fila['dni'] = $dni;
+    return ['ok' => true, 'cliente' => $fila, 'acreditados' => (int) $acreditados];
+}

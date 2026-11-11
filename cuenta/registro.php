@@ -6,6 +6,7 @@ require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../includes/auth_cliente.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/puntos.php';
+require_once __DIR__ . '/../includes/identidad.php';
 
 if (clienteLogueado()) { header('Location: ' . BASE_URL . '/'); exit; }
 
@@ -13,57 +14,25 @@ $error = '';
 $success = false;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $nombre    = trim($_POST['nombre'] ?? '');
-    $apellidos = trim($_POST['apellidos'] ?? '');
-    $dni       = normalizarDocumento($_POST['dni'] ?? '');
-    $email     = trim($_POST['email'] ?? '');
-    $celular   = trim($_POST['celular'] ?? '');
-    $direccion = trim($_POST['direccion'] ?? '');
-    $distrito  = trim($_POST['distrito'] ?? '');
-    $ciudad    = trim($_POST['ciudad'] ?? 'Lima');
-    $pass      = $_POST['password'] ?? '';
-    $pass2     = $_POST['password2'] ?? '';
-
-    if (!$nombre || !$dni || !$email || !$celular || !$pass) {
-        $error = 'Completa todos los campos requeridos.';
-    } elseif (!documentoValido($dni)) {
-        $error = 'Ingresa un DNI de 8 dígitos o un carné de extranjería válido.';
-    } elseif (!preg_match('/^\+?[\d\s]{9,15}$/', $celular)) {
-        $error = 'Ingresa un número de celular válido.';
-    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        $error = 'El correo electrónico no es válido.';
-    } elseif (strlen($pass) < 6) {
-        $error = 'La contraseña debe tener al menos 6 caracteres.';
-    } elseif ($pass !== $pass2) {
-        $error = 'Las contraseñas no coinciden.';
-    } else {
-        $pdo = getDB();
-        $exists = $pdo->prepare('SELECT 1 FROM clientes WHERE email = ?');
-        $exists->execute([$email]);
-        $existsDni = $pdo->prepare("SELECT 1 FROM clientes WHERE UPPER(REPLACE(dni, ' ', '')) = ?");
-        $existsDni->execute([$dni]);
-        if ($exists->fetch()) {
-            $error = 'Ya existe una cuenta con ese correo electrónico.';
-        } elseif ($existsDni->fetch()) {
-            $error = 'Ya existe una cuenta con ese DNI. Inicia sesión o recupera tu acceso.';
-        } else {
-            $pdo->prepare('
-                INSERT INTO clientes (nombre, apellidos, dni, email, celular, direccion, distrito, ciudad, password_hash)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ')->execute([$nombre, $apellidos, $dni, $email, $celular, $direccion, $distrito, $ciudad, password_hash($pass, PASSWORD_DEFAULT)]);
-
-            $c = $pdo->prepare('SELECT * FROM clientes WHERE email = ?');
-            $c->execute([$email]);
-            $nuevo = $c->fetch();
-            loginCliente($nuevo);
-            // Compras previas en tienda física con este DNI: se acreditan al afiliarse
-            acreditarComprasPendientes($pdo, (int) $nuevo['id'], $dni);
-            header('Location: ' . redirectInterno($_GET['redirect'] ?? null));
-            exit;
-        }
+    $r = clienteRegistrar(getDB(), [
+        'nombre'    => $_POST['nombre'] ?? '',
+        'apellidos' => $_POST['apellidos'] ?? '',
+        'dni'       => $_POST['dni'] ?? '',
+        'email'     => $_POST['email'] ?? '',
+        'celular'   => $_POST['celular'] ?? '',
+        'direccion' => $_POST['direccion'] ?? '',
+        'distrito'  => $_POST['distrito'] ?? '',
+        'ciudad'    => $_POST['ciudad'] ?? 'Lima',
+        'password'  => $_POST['password'] ?? '',
+        'password2' => $_POST['password2'] ?? '',
+    ]);
+    if ($r['ok']) {
+        loginCliente($r['cliente']);
+        header('Location: ' . redirectInterno($_GET['redirect'] ?? null));
+        exit;
     }
+    $error = $r['error'];
 }
-
 $pageTitle  = 'Crear Cuenta';
 $currentPage = 'registro';
 require_once __DIR__ . '/../includes/header.php';
