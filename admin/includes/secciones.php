@@ -17,6 +17,7 @@ const ADMIN_SECCIONES = [
         'puntos'         => ['puntos.php',         'fa-star',          'Programa de puntos'],
         'compras_tienda' => ['compras-tienda.php', 'fa-cash-register', 'Compras en tienda'],
         'clientes_crm'   => ['clientes-crm.php',   'fa-address-book',  'Clientes CRM'],
+        'validar_cliente' => ['validar-cliente.php', 'fa-id-card',     'Validar en caja'],
         'recompensas'    => ['recompensas.php',    'fa-award',         'Beneficios / Recompensas'],
         'cupones'        => ['cupones.php',        'fa-ticket',        'Cupones'],
         'niveles'        => ['niveles.php',        'fa-layer-group',   'Niveles de cliente'],

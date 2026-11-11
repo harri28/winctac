@@ -422,3 +422,171 @@ function crmEstadoCliente(PDO $pdo, int $clienteId): ?string {
 function crmMensajeCliente(PDO $pdo, int $clienteId): ?string {
     return in_array(crmEstadoCliente($pdo, $clienteId), ['por_validar', 'en_revision'], true) ? CRM_MSG_CLIENTE : null;
 }
+
+// ── Validación en caja (spec 6.2) ────────────────────────────
+//
+// por_validar ──(cajero o admin ve el DNI físico)──► validado | rechazado
+// en_revision ──(solo admin)───────────────────────► validado | rechazado
+// rechazado   ──(solo admin, con motivo)───────────► en_revision
+//
+// Cada función bloquea la fila del padrón (SELECT … FOR UPDATE) dentro de una
+// transacción, así dos cajas que validan a la misma persona a la vez se
+// serializan: la segunda ve `validado` y falla. Si el llamador ya abrió una
+// transacción se usa la suya (no se confirma aquí). Los errores son
+// RuntimeException con un mensaje para mostrar en el panel.
+
+// Etiqueta y colores (fondo, texto) de cada estado, para el panel.
+const CRM_ESTADOS = [
+    'sin_cuenta'  => ['Sin cuenta',  '#f1f5f9', '#475569'],
+    'por_validar' => ['Por validar', '#fef9c3', '#854d0e'],
+    'en_revision' => ['En revisión', '#ffedd5', '#9a3412'],
+    'validado'    => ['Validado',    '#dcfce7', '#166534'],
+    'rechazado'   => ['Rechazado',   '#fee2e2', '#991b1b'],
+];
+
+// Rol del usuario activo $adminId de la tienda (null si no existe o está inactivo).
+function crmRolUsuario(PDO $pdo, int $adminId): ?string {
+    $st = $pdo->prepare('SELECT rol FROM admin_usuarios WHERE id = ? AND tienda_id = ? AND activo = TRUE');
+    $st->execute([$adminId, TIENDA_ID]);
+    $rol = $st->fetchColumn();
+    return $rol === false ? null : (string) $rol;
+}
+
+// Exige que $adminId sea un usuario activo de la tienda con el rol $rol.
+function crmExigirRol(PDO $pdo, int $adminId, string $rol): void {
+    if (!in_array($rol, ['admin', 'cajero'], true) || crmRolUsuario($pdo, $adminId) !== $rol) {
+        throw new RuntimeException('No tienes permiso para esta acción.');
+    }
+}
+
+// Fila del padrón (con el DNI de la cuenta vinculada), bloqueada para la transacción en curso.
+function crmBloquearFila(PDO $pdo, int $crmClienteId): array {
+    $st = $pdo->prepare('SELECT cc.id, cc.dni, cc.estado, cc.cliente_id, cc.validado_at, cc.nota_validacion, cl.dni AS dni_cuenta
+        FROM crm_clientes cc LEFT JOIN clientes cl ON cl.id = cc.cliente_id
+        WHERE cc.id = ? AND cc.tienda_id = ? FOR UPDATE OF cc');
+    $st->execute([$crmClienteId, TIENDA_ID]);
+    $c = $st->fetch(PDO::FETCH_ASSOC);
+    if (!$c) throw new RuntimeException('Cliente del CRM no encontrado.');
+    return $c;
+}
+
+// Validar y rechazar: cajero solo desde por_validar; admin también desde en_revision.
+function crmExigirEstadoRevisable(array $c, string $rol): void {
+    $permitidos = $rol === 'admin' ? ['por_validar', 'en_revision'] : ['por_validar'];
+    if (in_array($c['estado'], $permitidos, true)) return;
+    switch ($c['estado']) {
+        case 'validado':
+            throw new RuntimeException('Este cliente ya fue validado'
+                . ($c['validado_at'] ? ' el ' . date('d/m/Y H:i', strtotime($c['validado_at'])) : '') . '.');
+        case 'sin_cuenta':
+            throw new RuntimeException('Esta persona aún no tiene cuenta en la tienda web: debe registrarse con su DNI antes de validarla.');
+        case 'en_revision':
+            throw new RuntimeException('El nombre de la cuenta web no coincide con el del CRM: solo un administrador puede revisarlo.');
+        case 'rechazado':
+            throw new RuntimeException('Este cliente ya fue rechazado: un administrador debe reabrirlo para revisarlo de nuevo.');
+    }
+    throw new RuntimeException('Estado del cliente del CRM no válido para esta acción (' . $c['estado'] . ').');
+}
+
+// Agrega una línea fechada al historial de nota_validacion (nada se borra).
+// La hora sale de la BD, igual que validado_at (las zonas de PHP y PostgreSQL pueden diferir).
+function crmAnotar(PDO $pdo, string $historial, string $accion, string $rol, int $adminId, string $nota): string {
+    $ahora = $pdo->query("SELECT to_char(NOW(), 'YYYY-MM-DD HH24:MI')")->fetchColumn();
+    $linea = sprintf('[%s] %s por %s #%d%s', $ahora, $accion, $rol, $adminId, $nota !== '' ? ': ' . $nota : '');
+    return trim($historial . "\n" . $linea);
+}
+
+function crmLimpiarNota(string $nota): string {
+    return mb_substr(trim(preg_replace('/\s+/u', ' ', $nota)), 0, 500);
+}
+
+// Valida la identidad (DNI físico visto en caja) y acredita a la cuenta vinculada
+// todos los tramos `retenido`. Devuelve los puntos acreditados.
+function crmValidar(PDO $pdo, int $crmClienteId, int $adminId, string $rol, string $nota = ''): int {
+    $nota = crmLimpiarNota($nota);
+    $propia = !$pdo->inTransaction();
+    if ($propia) $pdo->beginTransaction();
+    try {
+        crmExigirRol($pdo, $adminId, $rol);
+        $c = crmBloquearFila($pdo, $crmClienteId);
+        crmExigirEstadoRevisable($c, $rol);
+        if ($c['cliente_id'] === null) throw new RuntimeException('El cliente del CRM no tiene una cuenta web vinculada.');
+        $clienteId = (int) $c['cliente_id'];
+        // La cuenta que recibe los puntos debe seguir siendo la titular de este DNI
+        if (normalizarDocumento((string) $c['dni_cuenta']) !== $c['dni']) {
+            throw new RuntimeException('La cuenta web vinculada ya no tiene este DNI (fue anonimizada o cambiada): no se puede liberar el saldo.');
+        }
+
+        $st = $pdo->prepare("SELECT id FROM crm_saldos WHERE crm_cliente_id = ? AND estado = 'retenido' ORDER BY id");
+        $st->execute([$crmClienteId]);
+        $tramos = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+        $puntos = 0;
+        foreach ($tramos as $saldoId) $puntos += crmAcreditarTramo($pdo, $saldoId, $clienteId, $adminId);
+
+        $pdo->prepare("UPDATE crm_clientes SET estado = 'validado', validado_por = ?, validado_at = NOW(), nota_validacion = ?, updated_at = NOW()
+            WHERE id = ? AND tienda_id = ?")
+            ->execute([$adminId, crmAnotar($pdo, (string) $c['nota_validacion'], 'Validado', $rol, $adminId, $nota), $crmClienteId, TIENDA_ID]);
+        registrarEvento($pdo, $adminId, 'crm_validar', 'crm_cliente', $crmClienteId, [
+            'cliente_id' => $clienteId, 'rol' => $rol, 'estado_anterior' => $c['estado'],
+            'tramos' => count($tramos), 'puntos' => $puntos, 'nota' => $nota,
+        ]);
+
+        if ($propia) $pdo->commit();
+        return $puntos;
+    } catch (Throwable $e) {
+        if ($propia && $pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+}
+
+// Rechaza la validación (el DNI físico no corresponde, no lo trajo, …). Los tramos
+// siguen retenidos; solo un admin puede reabrir. La nota es obligatoria.
+function crmRechazar(PDO $pdo, int $crmClienteId, int $adminId, string $rol, string $nota): void {
+    $nota = crmLimpiarNota($nota);
+    if ($nota === '') throw new RuntimeException('Indica el motivo del rechazo.');
+    $propia = !$pdo->inTransaction();
+    if ($propia) $pdo->beginTransaction();
+    try {
+        crmExigirRol($pdo, $adminId, $rol);
+        $c = crmBloquearFila($pdo, $crmClienteId);
+        crmExigirEstadoRevisable($c, $rol);
+
+        $pdo->prepare("UPDATE crm_clientes SET estado = 'rechazado', nota_validacion = ?, updated_at = NOW() WHERE id = ? AND tienda_id = ?")
+            ->execute([crmAnotar($pdo, (string) $c['nota_validacion'], 'Rechazado', $rol, $adminId, $nota), $crmClienteId, TIENDA_ID]);
+        registrarEvento($pdo, $adminId, 'crm_rechazar', 'crm_cliente', $crmClienteId, [
+            'cliente_id' => $c['cliente_id'] === null ? null : (int) $c['cliente_id'], 'rol' => $rol,
+            'estado_anterior' => $c['estado'], 'nota' => $nota,
+        ]);
+
+        if ($propia) $pdo->commit();
+    } catch (Throwable $e) {
+        if ($propia && $pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+}
+
+// Solo admin: un `rechazado` vuelve a `en_revision` con motivo obligatorio.
+function crmReabrir(PDO $pdo, int $crmClienteId, int $adminId, string $nota): void {
+    $nota = crmLimpiarNota($nota);
+    if ($nota === '') throw new RuntimeException('Indica el motivo para reabrir.');
+    $propia = !$pdo->inTransaction();
+    if ($propia) $pdo->beginTransaction();
+    try {
+        if (crmRolUsuario($pdo, $adminId) !== 'admin') {
+            throw new RuntimeException('No tienes permiso: solo un administrador puede reabrir un cliente rechazado.');
+        }
+        $c = crmBloquearFila($pdo, $crmClienteId);
+        if ($c['estado'] !== 'rechazado') throw new RuntimeException('Solo se puede reabrir un cliente rechazado.');
+
+        $pdo->prepare("UPDATE crm_clientes SET estado = 'en_revision', nota_validacion = ?, updated_at = NOW() WHERE id = ? AND tienda_id = ?")
+            ->execute([crmAnotar($pdo, (string) $c['nota_validacion'], 'Reabierto', 'admin', $adminId, $nota), $crmClienteId, TIENDA_ID]);
+        registrarEvento($pdo, $adminId, 'crm_reabrir', 'crm_cliente', $crmClienteId, [
+            'cliente_id' => $c['cliente_id'] === null ? null : (int) $c['cliente_id'], 'nota' => $nota,
+        ]);
+
+        if ($propia) $pdo->commit();
+    } catch (Throwable $e) {
+        if ($propia && $pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+}

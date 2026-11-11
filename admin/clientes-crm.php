@@ -1,7 +1,8 @@
 <?php
 // ============================================================
-// CLIENTES CRM — carga del padrón del CRM (archivo hoy, API mañana) y
-// listado del padrón. Solo rol admin: son datos personales (spec §8).
+// CLIENTES CRM — carga del padrón del CRM (archivo hoy, API mañana),
+// listado del padrón y rechazar / reabrir con motivo. Solo rol admin: son
+// datos personales (spec §8). La validación se hace en validar-cliente.php.
 //
 // Mismo flujo que Importar productos: archivo + fecha de corte → vista
 // previa (crmAplicarCarga simulada, con rollback) → Aplicar con el token de
@@ -118,14 +119,28 @@ if ($accion === 'aplicar') {
 
 if ($accion === 'cancelar') crmCargaDescartar();
 
+// Rechazar / reabrir desde el padrón (solo admin; la validación se hace en
+// Validar en caja, con el DNI físico a la vista).
+if (in_array($accion, ['rechazar', 'reabrir'], true)) {
+    try {
+        $crmId = (int) ($_POST['crm_id'] ?? 0);
+        $nota  = (string) ($_POST['nota'] ?? '');
+        if ($accion === 'rechazar') {
+            crmRechazar($pdo, $crmId, $adminId, adminRol(), $nota);
+            $success = 'Cliente del CRM rechazado. Sus puntos siguen retenidos; puedes reabrirlo con un motivo.';
+        } else {
+            crmReabrir($pdo, $crmId, $adminId, $nota);
+            $success = 'Cliente del CRM reabierto: quedó en revisión.';
+        }
+    } catch (PDOException $e) {
+        error_log('clientes-crm ' . $accion . ': ' . $e->getMessage());
+        $error = 'No se pudo guardar el cambio (error de base de datos). Inténtalo de nuevo.';
+    } catch (RuntimeException $e) {
+        $error = $e->getMessage();
+    }
+}
+
 // ── Padrón ──
-const CRM_ESTADOS = [
-    'sin_cuenta'  => ['Sin cuenta',  '#f1f5f9', '#475569'],
-    'por_validar' => ['Por validar', '#fef9c3', '#854d0e'],
-    'en_revision' => ['En revisión', '#ffedd5', '#9a3412'],
-    'validado'    => ['Validado',    '#dcfce7', '#166534'],
-    'rechazado'   => ['Rechazado',   '#fee2e2', '#991b1b'],
-];
 $porPagina = 20;
 $q        = trim((string) ($_GET['q'] ?? ''));
 $fEstado  = (string) ($_GET['estado'] ?? '');
@@ -346,7 +361,7 @@ $resultado = $aplicado ?? $preview;
     <div class="table-wrapper">
         <table class="data-table">
             <thead><tr><th>DNI</th><th>Nombre CRM</th><th>Cuenta web</th><th style="text-align:right">Importe acumulado</th>
-                <th style="text-align:right">Pts retenidos</th><th style="text-align:right">Pts acreditados</th><th>Estado</th><th>Alerta</th></tr></thead>
+                <th style="text-align:right">Pts retenidos</th><th style="text-align:right">Pts acreditados</th><th>Estado</th><th>Alerta</th><th>Acciones</th></tr></thead>
             <tbody>
             <?php foreach ($padron as $c): [$lblE, $bgE, $fgE] = CRM_ESTADOS[$c['estado']] ?? [$c['estado'], '#f1f5f9', '#475569']; ?>
             <tr>
@@ -364,6 +379,26 @@ $resultado = $aplicado ?? $preview;
                 <td style="text-align:right"><?= number_format($c['acreditados']) ?></td>
                 <td><span class="badge" style="background:<?= $bgE ?>;color:<?= $fgE ?>"><?= htmlspecialchars($lblE) ?></span></td>
                 <td style="font-size:.8rem;max-width:280px;color:var(--danger)"><?= $c['alerta'] !== '' ? htmlspecialchars($c['alerta']) : '' ?></td>
+                <td style="font-size:.8rem;min-width:150px">
+                    <?php $accionFila = in_array($c['estado'], ['por_validar', 'en_revision'], true) ? 'rechazar' : ($c['estado'] === 'rechazado' ? 'reabrir' : '');
+                    if ($accionFila): ?>
+                    <details>
+                        <summary style="cursor:pointer;color:<?= $accionFila === 'rechazar' ? 'var(--danger)' : 'var(--primary)' ?>">
+                            <i class="fas <?= $accionFila === 'rechazar' ? 'fa-ban' : 'fa-rotate-left' ?>"></i> <?= $accionFila === 'rechazar' ? 'Rechazar' : 'Reabrir' ?>
+                        </summary>
+                        <form method="POST" style="display:flex;flex-direction:column;gap:6px;margin-top:6px">
+                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrfToken()) ?>">
+                            <input type="hidden" name="accion" value="<?= $accionFila ?>">
+                            <input type="hidden" name="crm_id" value="<?= (int) $c['id'] ?>">
+                            <textarea name="nota" class="form-control" rows="2" maxlength="500" required
+                                placeholder="<?= $accionFila === 'rechazar' ? 'Motivo del rechazo' : 'Motivo para reabrir' ?>"></textarea>
+                            <button type="submit" class="btn <?= $accionFila === 'rechazar' ? 'btn-danger' : 'btn-secondary' ?>" style="padding:4px 10px;font-size:.8rem">
+                                <?= $accionFila === 'rechazar' ? 'Confirmar rechazo' : 'Reabrir (pasa a revisión)' ?>
+                            </button>
+                        </form>
+                    </details>
+                    <?php endif; ?>
+                </td>
             </tr>
             <?php endforeach; ?>
             </tbody>
