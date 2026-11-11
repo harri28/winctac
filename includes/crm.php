@@ -346,8 +346,12 @@ function crmEstadoPorNombre(string $nombreWeb, string $nombreCrm): array {
 
 // Vincula la cuenta $clienteId con su fila del padrón (mismo DNI normalizado, TIENDA_ID).
 //  - sin_cuenta → guarda cliente_id y coincidencia, pasa a por_validar / en_revision.
-//  - validado sin cuenta que conserve ese DNI (titular anonimizado) → se vincula la
-//    cuenta nueva sin acreditar nada: lo ya acreditado se quedó en la cuenta anterior.
+//  - fila de otra cuenta que ya no conserva ese DNI (titular anonimizado), en
+//    cualquier estado → se revincula como un vínculo nuevo (por_validar /
+//    en_revision según el nombre) y se borra la validación anterior, que queda en
+//    nota_validacion y en la bitácora: nadie verificó aún a la persona nueva. Los
+//    tramos no se tocan: lo acreditado sigue en la cuenta anterior y lo futuro
+//    queda retenido hasta volver a validar.
 //  - ya vinculada a esta misma cuenta → no cambia nada.
 // Devuelve el estado de la fila vinculada a esta cuenta, o null si el DNI no está
 // en el padrón (o su fila pertenece a otra cuenta). Nada se acredita aquí.
@@ -360,35 +364,42 @@ function crmVincularCliente(PDO $pdo, int $clienteId, string $dni, string $nombr
     try {
         // Espera a una carga en curso (SHARE ROW EXCLUSIVE): o la carga ve esta
         // cuenta y la vincula, o aquí se ve la fila nueva del padrón.
-        $pdo->exec('LOCK TABLE crm_cargas IN SHARE MODE');
-        $st = $pdo->prepare('SELECT cc.id, cc.estado, cc.cliente_id, cc.nombre_crm, cl.dni AS dni_cuenta
+        $pdo->exec("LOCK TABLE crm_cargas IN SHARE MODE");
+        $st = $pdo->prepare("SELECT cc.id, cc.estado, cc.cliente_id, cc.nombre_crm, cc.validado_por, cc.validado_at, cc.nota_validacion,
+                cl.dni AS dni_cuenta
             FROM crm_clientes cc LEFT JOIN clientes cl ON cl.id = cc.cliente_id
-            WHERE cc.tienda_id = ? AND cc.dni = ? FOR UPDATE OF cc');
+            WHERE cc.tienda_id = ? AND cc.dni = ? FOR UPDATE OF cc");
         $st->execute([TIENDA_ID, $dni]);
         $c = $st->fetch();
 
         $estado = null;
-        if ($c && (int) $c['cliente_id'] === $clienteId) {
-            $estado = $c['estado'];
-        } elseif ($c && $c['estado'] === 'sin_cuenta' && $c['cliente_id'] === null) {
-            $v = crmEstadoPorNombre($nombreWeb, $c['nombre_crm']);
-            $pdo->prepare('UPDATE crm_clientes SET cliente_id = ?, coincidencia_nombre = ?, estado = ?, updated_at = NOW()
-                WHERE id = ? AND tienda_id = ?')->execute([$clienteId, $v['puntaje'], $v['estado'], $c['id'], TIENDA_ID]);
-            registrarEvento($pdo, null, 'crm_vinculo', 'crm_cliente', (int) $c['id'], [
-                'cliente_id' => $clienteId, 'estado' => $v['estado'], 'coincidencia' => $v['puntaje'], 'origen' => 'cuenta',
+        if ($c && (int) $c["cliente_id"] === $clienteId) {
+            $estado = $c["estado"];
+        } elseif ($c && $c["cliente_id"] === null && $c["estado"] === "sin_cuenta") {
+            $v = crmEstadoPorNombre($nombreWeb, $c["nombre_crm"]);
+            $pdo->prepare("UPDATE crm_clientes SET cliente_id = ?, coincidencia_nombre = ?, estado = ?, updated_at = NOW()
+                WHERE id = ? AND tienda_id = ?")->execute([$clienteId, $v["puntaje"], $v["estado"], $c["id"], TIENDA_ID]);
+            registrarEvento($pdo, null, "crm_vinculo", "crm_cliente", (int) $c["id"], [
+                "cliente_id" => $clienteId, "estado" => $v["estado"], "coincidencia" => $v["puntaje"], "origen" => "cuenta",
             ]);
-            $estado = $v['estado'];
-        } elseif ($c && $c['estado'] === 'validado'
-            && ($c['cliente_id'] === null || normalizarDocumento((string) $c['dni_cuenta']) !== $dni)) {
-            $v = coincidenciaNombre($nombreWeb, $c['nombre_crm']);
-            $pdo->prepare('UPDATE crm_clientes SET cliente_id = ?, coincidencia_nombre = ?, updated_at = NOW()
-                WHERE id = ? AND tienda_id = ?')->execute([$clienteId, $v['puntaje'], $c['id'], TIENDA_ID]);
-            registrarEvento($pdo, null, 'crm_vinculo', 'crm_cliente', (int) $c['id'], [
-                'cliente_id' => $clienteId, 'cliente_anterior' => $c['cliente_id'] === null ? null : (int) $c['cliente_id'],
-                'estado' => 'validado', 'coincidencia' => $v['puntaje'], 'origen' => 'cuenta',
-                'nota' => 'DNI ya validado (cuenta anterior anonimizada): no se acreditan los tramos ya acreditados',
+            $estado = $v["estado"];
+        } elseif ($c && ($c["cliente_id"] === null || normalizarDocumento((string) $c["dni_cuenta"]) !== $dni)) {
+            // Revinculación: la cuenta anterior ya no tiene este DNI (anonimizada)
+            $v = crmEstadoPorNombre($nombreWeb, $c["nombre_crm"]);
+            $anterior = $c["cliente_id"] === null ? null : (int) $c["cliente_id"];
+            $validadoPor = $c["validado_por"] === null ? null : (int) $c["validado_por"];
+            $nota = sprintf("[%s] Revinculado a la cuenta #%d (antes: %s, estado %s; validado por %s el %s). Requiere validar de nuevo.",
+                date("Y-m-d H:i"), $clienteId, $anterior ? "cuenta #$anterior" : "sin cuenta", $c["estado"],
+                $validadoPor ? "admin #$validadoPor" : "nadie", $c["validado_at"] ?? "—");
+            $pdo->prepare("UPDATE crm_clientes SET cliente_id = ?, coincidencia_nombre = ?, estado = ?, validado_por = NULL, validado_at = NULL,
+                nota_validacion = ?, updated_at = NOW() WHERE id = ? AND tienda_id = ?")
+                ->execute([$clienteId, $v["puntaje"], $v["estado"], trim($c["nota_validacion"] . "\n" . $nota), $c["id"], TIENDA_ID]);
+            registrarEvento($pdo, null, "crm_vinculo", "crm_cliente", (int) $c["id"], [
+                "cliente_id" => $clienteId, "estado" => $v["estado"], "coincidencia" => $v["puntaje"], "origen" => "cuenta",
+                "revalidacion" => true, "cliente_anterior" => $anterior, "estado_anterior" => $c["estado"],
+                "validado_por_anterior" => $validadoPor, "validado_at_anterior" => $c["validado_at"],
             ]);
-            $estado = 'validado';
+            $estado = $v["estado"];
         }
 
         if ($propia) $pdo->commit();

@@ -116,6 +116,23 @@ function clienteRegistrar(PDO $pdo, array $d): array {
     return ['ok' => true, 'cliente' => $cliente];
 }
 
+// "Crear cuenta" al pagar (api crear_pedido): mismo alta que el registro, con su
+// DNI normalizado y único, compras previas y vínculo con el padrón CRM.
+// $c: email, password, nombre, apellidos, celular, dni (como los envía checkout.php).
+function clienteRegistrarCheckout(PDO $pdo, array $c): array {
+    if (trim((string) ($c['email'] ?? '')) === '' || strlen((string) ($c['password'] ?? '')) < 6) {
+        return ['ok' => false, 'error' => 'Datos de cuenta inválidos.'];
+    }
+    return clienteRegistrar($pdo, [
+        'nombre'    => (string) ($c['nombre'] ?? ''),
+        'apellidos' => (string) ($c['apellidos'] ?? ''),
+        'dni'       => (string) ($c['dni'] ?? ''),
+        'email'     => (string) ($c['email'] ?? ''),
+        'celular'   => (string) ($c['celular'] ?? ''),
+        'password'  => (string) ($c['password'] ?? ''),
+    ]);
+}
+
 // Completa el DNI de una cuenta que no lo tiene. Mismo contrato que clienteRegistrar();
 // en caso de éxito añade 'acreditados' (puntos acreditados por compras previas).
 function clienteAsignarDni(PDO $pdo, int $clienteId, string $dni): array {

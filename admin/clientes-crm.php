@@ -40,6 +40,14 @@ function crmCargaDescartar(): void {
     if (!empty($_SESSION['crm_carga']['token'])) @unlink(crmCargaRutaTemporal($_SESSION['crm_carga']['token']));
     unset($_SESSION['crm_carga']);
 }
+// Vistas previas abandonadas (de cualquier sesión): el JSON lleva el padrón
+// completo (datos personales), así que no sobrevive más de 2 horas.
+function crmCargaBarrerTemporales(): void {
+    foreach (glob(sys_get_temp_dir() . '/crm_carga_*.json') ?: [] as $f) {
+        if (@filemtime($f) < time() - 2 * 3600) @unlink($f);
+    }
+}
+crmCargaBarrerTemporales();
 
 $accion = $_SERVER['REQUEST_METHOD'] === 'POST' ? ($_POST['accion'] ?? '') : '';
 
@@ -70,11 +78,18 @@ if ($accion === 'previsualizar') {
             'admin_id' => $adminId, 'errores' => $prep['errores'], 'advertencias' => $prep['advertencias'],
             'filas_leidas' => $prep['filas_leidas'],
         ];
-        $preview = crmAplicarCarga($pdo, $prep['validas'], $meta, true);
+        $simulada = crmAplicarCarga($pdo, $prep['validas'], $meta, true);
 
         $token = bin2hex(random_bytes(16));
-        file_put_contents(crmCargaRutaTemporal($token), json_encode(['validas' => $prep['validas'], 'meta' => $meta], JSON_UNESCAPED_UNICODE));
+        $ruta  = crmCargaRutaTemporal($token);
+        $json  = json_encode(['validas' => $prep['validas'], 'meta' => $meta], JSON_UNESCAPED_UNICODE);
+        if ($json === false || file_put_contents($ruta, $json) === false) {
+            @unlink($ruta);
+            throw new RuntimeException('No se pudo guardar la vista previa en el servidor. Inténtalo de nuevo.');
+        }
+        @chmod($ruta, 0600);
         $_SESSION['crm_carga'] = ['token' => $token, 'archivo' => $archivo, 'tienda_id' => TIENDA_ID];
+        $preview = $simulada;
     } catch (Throwable $e) {
         $error = $e->getMessage();
     }

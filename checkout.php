@@ -573,6 +573,7 @@ async function confirmarPedido() {
         const password  = document.getElementById('f-password').value;
         const password2 = document.getElementById('f-password2').value;
         if (!email)              { mostrarError('El correo electrónico es requerido.'); return; }
+        if (!dni)                { mostrarError('Ingresa tu DNI para crear tu cuenta.'); return; }
         if (password.length < 6) { mostrarError('La contraseña debe tener al menos 6 caracteres.'); return; }
         if (password !== password2) { mostrarError('Las contraseñas no coinciden.'); return; }
         crearCuenta = { email, password, nombre, apellidos, celular, dni };

@@ -6,6 +6,8 @@ require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/auth_cliente.php';
 require_once __DIR__ . '/../includes/puntos.php';
+require_once __DIR__ . '/../includes/identidad.php';   // clienteRegistrar() para "crear cuenta" en el checkout
+require_once __DIR__ . '/../includes/crm.php';         // define crmVincularCliente(): el alta vincula el DNI con el padrón CRM
 
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
@@ -252,36 +254,15 @@ try {
 
             // Crear cuenta si se solicitó
             if (!$cliId && $crearCuenta) {
-                $email    = trim($crearCuenta['email'] ?? '');
-                $password = $crearCuenta['password'] ?? '';
-                $cNombre  = trim($crearCuenta['nombre'] ?? '');
-                $cApells  = trim($crearCuenta['apellidos'] ?? '');
-                $cCelular = trim($crearCuenta['celular'] ?? '');
-                $cDni     = trim($crearCuenta['dni'] ?? '');
-
-                if (!$email || strlen($password) < 6) {
-                    echo json_encode(['success' => false, 'error' => 'Datos de cuenta inválidos.']);
+                // Mismo alta que cuenta/registro.php: DNI normalizado y único,
+                // compras previas en tienda y vínculo con el padrón CRM.
+                $alta = clienteRegistrarCheckout($pdo, is_array($crearCuenta) ? $crearCuenta : []);
+                if (!$alta['ok']) {
+                    echo json_encode(['success' => false, 'error' => $alta['error']]);
                     break;
                 }
-                if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                    echo json_encode(['success' => false, 'error' => 'El correo electrónico no es válido.']);
-                    break;
-                }
-                $ex = $pdo->prepare('SELECT 1 FROM clientes WHERE email = ?');
-                $ex->execute([$email]);
-                if ($ex->fetch()) {
-                    echo json_encode(['success' => false, 'error' => 'Ya existe una cuenta con ese correo electrónico.']);
-                    break;
-                }
-                $pdo->prepare('
-                    INSERT INTO clientes (nombre, apellidos, dni, email, celular, password_hash)
-                    VALUES (?, ?, ?, ?, ?, ?)
-                ')->execute([$cNombre, $cApells, $cDni, $email, $cCelular, password_hash($password, PASSWORD_DEFAULT)]);
-                $c = $pdo->prepare('SELECT * FROM clientes WHERE email = ?');
-                $c->execute([$email]);
-                $cData = $c->fetch();
-                loginCliente($cData);
-                $cliId = $cData['id'];
+                loginCliente($alta['cliente']);
+                $cliId = $alta['cliente']['id'];
             }
 
             $subtotal = 0;
