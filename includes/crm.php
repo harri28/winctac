@@ -1,0 +1,317 @@
+<?php
+// ============================================================
+// CRM — Padrón de clientes del CRM y saldo inicial de puntos por DNI
+// (spec docs/superpowers/specs/2026-11-11-clientes-crm-puntos-design.md)
+//
+// Cada carga (archivo hoy, API mañana) es una instantánea del importe
+// acumulado por DNI a una fecha de corte. Se otorgan puntos solo por la
+// diferencia frente a la instantánea vigente, como tramos de crm_saldos que
+// quedan `retenido` hasta validar la identidad (o se acreditan al momento si
+// el DNI ya está `validado`). Toda consulta filtra por TIENDA_ID.
+// ============================================================
+require_once __DIR__ . '/identidad.php';
+require_once __DIR__ . '/erp_sync.php';
+
+// ── Lectura del archivo ──────────────────────────────────────
+
+// Recibe las filas crudas de erpLeerArchivo() y ubica las columnas por su
+// encabezado. Devuelve ['filas' => [[fila, codigo, dni_raw, nombre, importe_raw]],
+// 'error' => ?string]. `fila` es el número de fila del archivo (1 = primera).
+function crmMapearArchivo(array $filasCrudas): array {
+    $reglas = [
+        'codigo'  => '/^(codigo|cod cliente)$/',
+        'dni'     => '/^(dni|documento|nro documento)$/',
+        'nombre'  => '/^nombre/',
+        'importe' => '/^(importe|monto|total)/',
+    ];
+    $etiquetas = ['dni' => 'DNI', 'nombre' => 'Nombre', 'importe' => 'Importe'];
+
+    $idxEnc = null;
+    $mapa = [];
+    foreach (array_slice($filasCrudas, 0, 20, true) as $i => $fila) {
+        $m = [];
+        foreach ($fila as $col => $celda) {
+            $h = erpNormalizar((string) $celda);
+            if ($h === '') continue;
+            foreach ($reglas as $campo => $patron) {
+                if (!isset($m[$campo]) && preg_match($patron, $h)) { $m[$campo] = $col; break; }
+            }
+        }
+        if (isset($m['dni'])) { $idxEnc = $i; $mapa = $m; break; }
+    }
+    if ($idxEnc === null) {
+        return ['filas' => [], 'error' => 'No se encontró la columna "DNI" en las primeras filas del archivo.'];
+    }
+    $faltan = array_values(array_diff_key($etiquetas, $mapa));
+    if ($faltan) {
+        return ['filas' => [], 'error' => 'Faltan columnas en el archivo: ' . implode(', ', $faltan) . '.'];
+    }
+
+    $filas = [];
+    foreach ($filasCrudas as $i => $fila) {
+        if ($i <= $idxEnc) continue;
+        $v = fn(string $campo) => isset($mapa[$campo]) ? trim((string) ($fila[$mapa[$campo]] ?? '')) : '';
+        $item = ['fila' => $i + 1, 'codigo' => $v('codigo'), 'dni_raw' => $v('dni'), 'nombre' => $v('nombre'), 'importe_raw' => $v('importe')];
+        if ($item['codigo'] === '' && $item['dni_raw'] === '' && $item['nombre'] === '' && $item['importe_raw'] === '') continue;
+        $filas[] = $item;
+    }
+    return ['filas' => $filas, 'error' => null];
+}
+
+// ── Validación por fila (pura, sin BD) ───────────────────────
+
+// Devuelve ['validas' => [dni => [codigo, nombre, importe, fila]], 'errores' => [..], 'advertencias' => [..]].
+// Ojo: PHP convierte las claves numéricas ("41234567") en int; usar (string) $dni.
+// Un DNI repetido en el archivo es error en todas sus filas (no se adivina cuál vale).
+function crmPrepararCarga(array $filas): array {
+    $res = ['validas' => [], 'errores' => [], 'advertencias' => []];
+
+    $norm = [];
+    $porDni = [];
+    foreach ($filas as $k => $f) {
+        $raw = trim((string) ($f['dni_raw'] ?? ''));
+        // Número de Excel exportado como "41234567.0"
+        if (preg_match('/^\d+\.0+$/', $raw)) $raw = preg_replace('/\.0+$/', '', $raw);
+        $norm[$k] = $raw === '' ? null : crmNormalizarDniArchivo($raw);
+        if ($norm[$k] !== null) $porDni[$norm[$k]['dni']][] = (int) ($f['fila'] ?? 0);
+    }
+
+    foreach ($filas as $k => $f) {
+        $n = (int) ($f['fila'] ?? 0);
+        $raw = trim((string) ($f['dni_raw'] ?? ''));
+        $d = $norm[$k];
+        if ($d === null) {
+            $res['errores'][] = $raw === '' ? "Fila $n: sin DNI" : "Fila $n: DNI \"$raw\" inválido (debe tener 8 dígitos, o 9 a 12 caracteres si es carné de extranjería)";
+            continue;
+        }
+        $dni = $d['dni'];
+        if (count($porDni[$dni]) > 1) {
+            $res['errores'][] = "Fila $n: DNI $dni repetido en el archivo (filas " . implode(', ', $porDni[$dni]) . '); no se cargó ninguna';
+            continue;
+        }
+        $importe = erpNumero($f['importe_raw'] ?? null);
+        if ($importe === null || round($importe, 2) <= 0) {
+            $res['errores'][] = "Fila $n (DNI $dni): importe \"" . trim((string) ($f['importe_raw'] ?? '')) . '" inválido; debe ser un número mayor que 0';
+            continue;
+        }
+        $nombre = mb_substr(trim((string) ($f['nombre'] ?? '')), 0, 200);
+        if ($d['completado']) $res['advertencias'][] = "Fila $n: DNI $raw completado con ceros a $dni";
+        if ($nombre === '') $res['advertencias'][] = "Fila $n (DNI $dni): sin nombre";
+        $res['validas'][$dni] = [
+            'codigo'  => mb_substr(trim((string) ($f['codigo'] ?? '')), 0, 50),
+            'nombre'  => $nombre,
+            'importe' => round($importe, 2),
+            'fila'    => $n,
+        ];
+    }
+    return $res;
+}
+
+// ── Aplicar una carga ────────────────────────────────────────
+
+// Importe en céntimos (entero exacto) para comparar y calcular puntos sin
+// errores de coma flotante.
+function crmCentimos($importe): int {
+    return (int) round((float) $importe * 100);
+}
+
+// Puntos de un tramo = floor(importe_delta × puntos_por_sol), en aritmética entera.
+function crmPuntosTramo(int $deltaCentimos, int $ratioCentimos): int {
+    return intdiv($deltaCentimos * $ratioCentimos, 10000);
+}
+
+// $validas: salida de crmPrepararCarga()['validas'].
+// $meta: origen ('archivo'|'api'), referencia, sha256, fecha_corte (Y-m-d), admin_id,
+//        errores y advertencias (listas de texto, se guardan en el detalle).
+// $simular = true calcula todo dentro de la transacción y hace rollback (vista previa).
+// Lanza RuntimeException (mensaje para el admin) si la carga no procede.
+function crmAplicarCarga(PDO $pdo, array $validas, array $meta, bool $simular): array {
+    $origen = (string) ($meta['origen'] ?? 'archivo');
+    $sha256 = strtolower(trim((string) ($meta['sha256'] ?? '')));
+    $corte  = (string) ($meta['fecha_corte'] ?? '');
+    $adminId = isset($meta['admin_id']) ? (int) $meta['admin_id'] : null;
+    $errores = array_values($meta['errores'] ?? []);
+    $advertencias = array_values($meta['advertencias'] ?? []);
+
+    if (!in_array($origen, ['archivo', 'api'], true)) throw new RuntimeException('Origen de carga no válido.');
+    if (!preg_match('/^[0-9a-f]{64}$/', $sha256)) throw new RuntimeException('Falta la huella (sha256) del archivo.');
+    $dt = DateTime::createFromFormat('!Y-m-d', $corte);
+    if (!$dt || $dt->format('Y-m-d') !== $corte) throw new RuntimeException('Indica una fecha de corte válida.');
+    if (!$validas) throw new RuntimeException('El archivo no tiene filas válidas para cargar.');
+
+    // Revalidar las filas: pueden venir de la sesión (vista previa) o de la API.
+    $filas = [];
+    foreach ($validas as $dni => $v) {
+        $dni = (string) $dni;
+        $cent = crmCentimos($v['importe'] ?? 0);
+        if (!documentoValido($dni) || $cent <= 0) throw new RuntimeException("Fila con DNI o importe inválido ($dni): vuelve a generar la vista previa.");
+        $filas[$dni] = ['codigo' => (string) ($v['codigo'] ?? ''), 'nombre' => (string) ($v['nombre'] ?? ''), 'centimos' => $cent];
+    }
+
+    $res = [
+        'carga_id' => null, 'nuevos' => 0, 'aumentos' => 0, 'sin_cambios' => 0, 'disminuciones' => 0,
+        'acreditados_directo' => 0, 'importe_total' => 0.0, 'puntos_generados' => 0,
+    ];
+    $disminuidos = [];
+
+    $pdo->beginTransaction();
+    try {
+        // Serializa las cargas de todas las tiendas: la huella y el corte se
+        // comprueban aquí, ya con el bloqueo, para que una vista previa vieja
+        // no se aplique tras otra carga posterior.
+        $pdo->exec('LOCK TABLE crm_cargas IN SHARE ROW EXCLUSIVE MODE');
+
+        $cfg = $pdo->prepare('SELECT puntos_activo, puntos_por_sol FROM config WHERE id = ?');
+        $cfg->execute([TIENDA_ID]);
+        $cfg = $cfg->fetch();
+        if (!$cfg || !$cfg['puntos_activo']) {
+            throw new RuntimeException('El programa de puntos está desactivado: actívalo antes de cargar el CRM.');
+        }
+        $ratioCent = crmCentimos($cfg['puntos_por_sol']);
+        if ($ratioCent <= 0) throw new RuntimeException('Los puntos por sol deben ser mayores que 0 para cargar el CRM.');
+
+        $st = $pdo->prepare('SELECT created_at FROM crm_cargas WHERE tienda_id = ? AND sha256 = ?');
+        $st->execute([TIENDA_ID, $sha256]);
+        if ($cuando = $st->fetchColumn()) {
+            throw new RuntimeException('Este archivo ya se cargó antes (misma huella, ' . date('d/m/Y H:i', strtotime($cuando)) . ').');
+        }
+        $st = $pdo->prepare('SELECT MAX(fecha_corte) FROM crm_cargas WHERE tienda_id = ?');
+        $st->execute([TIENDA_ID]);
+        $ultimo = $st->fetchColumn();
+        if ($ultimo && $corte <= $ultimo) {
+            throw new RuntimeException('La fecha de corte debe ser posterior a la de la última carga ('
+                . date('d/m/Y', strtotime($ultimo)) . ').');
+        }
+
+        $ins = $pdo->prepare('INSERT INTO crm_cargas (tienda_id, origen, referencia, sha256, fecha_corte, puntos_por_sol, admin_id, detalle)
+            VALUES (?, ?, ?, ?, ?, ?, ?, \'\') RETURNING id');
+        $ins->execute([TIENDA_ID, $origen, mb_substr((string) ($meta['referencia'] ?? ''), 0, 200), $sha256, $corte, $cfg['puntos_por_sol'], $adminId]);
+        $cargaId = (int) $ins->fetchColumn();
+
+        // Padrón vigente de la tienda, bloqueado contra validaciones simultáneas
+        $existentes = [];
+        $st = $pdo->prepare('SELECT id, dni, crm_codigo, nombre_crm, importe_acumulado, cliente_id, estado
+            FROM crm_clientes WHERE tienda_id = ? FOR UPDATE');
+        $st->execute([TIENDA_ID]);
+        foreach ($st as $c) $existentes[$c['dni']] = $c;
+
+        $insCliente = $pdo->prepare('INSERT INTO crm_clientes (tienda_id, dni, crm_codigo, nombre_crm, importe_acumulado, ultima_carga_id)
+            VALUES (?, ?, ?, ?, ?, ?) RETURNING id');
+        $updImporte = $pdo->prepare('UPDATE crm_clientes SET crm_codigo = ?, nombre_crm = ?, importe_acumulado = ?, ultima_carga_id = ?, updated_at = NOW()
+            WHERE id = ? AND tienda_id = ?');
+        $updDatos = $pdo->prepare('UPDATE crm_clientes SET crm_codigo = ?, nombre_crm = ?, updated_at = NOW() WHERE id = ? AND tienda_id = ?');
+        $updAlerta = $pdo->prepare('UPDATE crm_clientes SET crm_codigo = ?, nombre_crm = ?, alerta = ?, updated_at = NOW() WHERE id = ? AND tienda_id = ?');
+        $insTramo = $pdo->prepare('INSERT INTO crm_saldos (crm_cliente_id, carga_id, importe_delta, puntos) VALUES (?, ?, ?, ?) RETURNING id');
+
+        $totalCent = 0;
+        foreach ($filas as $dni => $f) {
+            $dni = (string) $dni;
+            $totalCent += $f['centimos'];
+            $importe = number_format($f['centimos'] / 100, 2, '.', '');
+            $c = $existentes[$dni] ?? null;
+
+            if (!$c) {
+                $insCliente->execute([TIENDA_ID, $dni, $f['codigo'], $f['nombre'], $importe, $cargaId]);
+                $crmClienteId = (int) $insCliente->fetchColumn();
+                $res['nuevos']++;
+                $delta = $f['centimos'];
+            } else {
+                $crmClienteId = (int) $c['id'];
+                $vigente = crmCentimos($c['importe_acumulado']);
+                $delta = $f['centimos'] - $vigente;
+                if ($delta === 0) {
+                    if ($f['codigo'] !== $c['crm_codigo'] || $f['nombre'] !== $c['nombre_crm']) {
+                        $updDatos->execute([$f['codigo'], $f['nombre'], $crmClienteId, TIENDA_ID]);
+                    }
+                    $res['sin_cambios']++;
+                    continue;
+                }
+                if ($delta < 0) {
+                    // No se quitan puntos ni baja la instantánea vigente (la suma de
+                    // tramos sigue igual al importe acumulado): queda para revisión.
+                    $alerta = sprintf('Importe menor en la carga #%d (corte %s): S/ %s recibido frente a S/ %s vigente. No se quitaron puntos; revisar y ajustar con motivo si corresponde.',
+                        $cargaId, $corte, $importe, number_format($vigente / 100, 2, '.', ''));
+                    $updAlerta->execute([$f['codigo'], $f['nombre'], $alerta, $crmClienteId, TIENDA_ID]);
+                    $res['disminuciones']++;
+                    if (count($disminuidos) < 1000) $disminuidos[] = ['dni' => $dni, 'vigente' => $vigente / 100, 'recibido' => $f['centimos'] / 100];
+                    continue;
+                }
+                $updImporte->execute([$f['codigo'], $f['nombre'], $importe, $cargaId, $crmClienteId, TIENDA_ID]);
+                $res['aumentos']++;
+            }
+
+            $puntos = crmPuntosTramo($delta, $ratioCent);
+            $insTramo->execute([$crmClienteId, $cargaId, number_format($delta / 100, 2, '.', ''), $puntos]);
+            $saldoId = (int) $insTramo->fetchColumn();
+            $res['puntos_generados'] += $puntos;
+
+            // Identidad ya verificada: el tramo nuevo se acredita al momento
+            if ($c && $c['estado'] === 'validado' && $c['cliente_id']) {
+                crmAcreditarTramo($pdo, $saldoId, (int) $c['cliente_id'], $adminId);
+                $res['acreditados_directo']++;
+            }
+        }
+        $res['importe_total'] = round($totalCent / 100, 2);
+
+        $detalle = [
+            'errores' => array_slice($errores, 0, 1000),
+            'advertencias' => array_slice($advertencias, 0, 1000),
+            'disminuciones' => $disminuidos,
+        ];
+        $pdo->prepare('UPDATE crm_cargas SET filas_leidas = ?, filas_validas = ?, nuevos = ?, aumentos = ?, sin_cambios = ?, disminuciones = ?,
+            errores = ?, importe_total = ?, puntos_generados = ?, detalle = ? WHERE id = ? AND tienda_id = ?')
+            ->execute([(int) ($meta['filas_leidas'] ?? count($filas) + count($errores)), count($filas), $res['nuevos'], $res['aumentos'],
+                $res['sin_cambios'], $res['disminuciones'], count($errores), number_format($res['importe_total'], 2, '.', ''),
+                $res['puntos_generados'], json_encode($detalle, JSON_UNESCAPED_UNICODE), $cargaId, TIENDA_ID]);
+
+        // Desde la primera carga, las compras de tienda solo llegan por el CRM
+        $pdo->prepare("UPDATE config SET fuente_compras_tienda = 'crm' WHERE id = ?")->execute([TIENDA_ID]);
+
+        registrarEvento($pdo, $adminId, 'crm_carga', 'crm_carga', $cargaId, [
+            'origen' => $origen, 'referencia' => (string) ($meta['referencia'] ?? ''), 'sha256' => $sha256, 'fecha_corte' => $corte,
+            'nuevos' => $res['nuevos'], 'aumentos' => $res['aumentos'], 'sin_cambios' => $res['sin_cambios'],
+            'disminuciones' => $res['disminuciones'], 'errores' => count($errores), 'acreditados_directo' => $res['acreditados_directo'],
+            'importe_total' => $res['importe_total'], 'puntos_generados' => $res['puntos_generados'],
+        ]);
+
+        if ($simular) {
+            $pdo->rollBack();
+        } else {
+            $pdo->commit();
+            $res['carga_id'] = $cargaId;
+        }
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+    return $res;
+}
+
+// Acredita un tramo `retenido` a la cuenta vinculada: movimiento saldo_crm,
+// tramo `acreditado` y saldo del cliente. No abre transacción: la abre el
+// llamador (carga o validación) para que todo quede en una sola.
+function crmAcreditarTramo(PDO $pdo, int $saldoId, int $clienteId, ?int $adminId): int {
+    if (!$pdo->inTransaction()) throw new RuntimeException('crmAcreditarTramo requiere una transacción abierta.');
+
+    $st = $pdo->prepare('SELECT s.id, s.puntos, s.estado, cc.cliente_id, cg.fecha_corte
+        FROM crm_saldos s
+        JOIN crm_clientes cc ON cc.id = s.crm_cliente_id
+        JOIN crm_cargas cg ON cg.id = s.carga_id
+        WHERE s.id = ? AND cc.tienda_id = ? AND cg.tienda_id = ?
+        FOR UPDATE OF s');
+    $st->execute([$saldoId, TIENDA_ID, TIENDA_ID]);
+    $t = $st->fetch();
+    if (!$t) throw new RuntimeException('Tramo de saldo CRM no encontrado.');
+    if ($t['estado'] !== 'retenido') throw new RuntimeException('El tramo de saldo CRM ya no está retenido (estado: ' . $t['estado'] . ').');
+    if ((int) $t['cliente_id'] !== $clienteId) throw new RuntimeException('El tramo de saldo CRM no corresponde a esa cuenta.');
+
+    $puntos = (int) $t['puntos'];
+    $mov = $pdo->prepare("INSERT INTO puntos_movimientos (cliente_id, tipo, puntos, nota, admin_id, crm_saldo_id)
+        VALUES (?, 'saldo_crm', ?, ?, ?, ?) RETURNING id");
+    $mov->execute([$clienteId, $puntos, 'Saldo CRM al ' . $t['fecha_corte'], $adminId, $saldoId]);
+    $movId = (int) $mov->fetchColumn();
+
+    $pdo->prepare("UPDATE crm_saldos SET estado = 'acreditado', movimiento_id = ? WHERE id = ?")->execute([$movId, $saldoId]);
+    $pdo->prepare('UPDATE clientes SET puntos_saldo = puntos_saldo + ? WHERE id = ?')->execute([$puntos, $clienteId]);
+    return $puntos;
+}

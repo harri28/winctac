@@ -443,6 +443,69 @@ $migraciones = [
     'productos_precio_minimo'     => "ALTER TABLE productos ADD COLUMN IF NOT EXISTS precio_minimo DECIMAL(10,2) NOT NULL DEFAULT 0",
     'productos_precio_minimo_backfill' => "UPDATE productos SET precio_minimo = ROUND(costo_actual * (1 + minimo_porcentaje / 100), 2) WHERE precio_minimo = 0 AND costo_actual > 0 AND minimo_porcentaje > 0",
     'productos_tienda_codigo_barras_idx' => "CREATE INDEX IF NOT EXISTS productos_tienda_codigo_barras_idx ON productos (tienda_id, codigo_barras) WHERE codigo_barras <> ''",
+
+    // ── Padrón del CRM y saldo inicial de puntos por DNI (spec clientes-crm-puntos §5).
+    // Orden: crm_cargas → crm_clientes → crm_saldos → puntos_movimientos.crm_saldo_id.
+    'crm_cargas_table' => "CREATE TABLE IF NOT EXISTS crm_cargas (
+        id SERIAL PRIMARY KEY,
+        tienda_id INTEGER NOT NULL REFERENCES tiendas(id),
+        origen VARCHAR(10) NOT NULL DEFAULT 'archivo' CHECK (origen IN ('archivo','api')),
+        referencia VARCHAR(200) NOT NULL DEFAULT '',
+        sha256 CHAR(64) NOT NULL,
+        fecha_corte DATE NOT NULL,
+        puntos_por_sol DECIMAL(10,2) NOT NULL,
+        filas_leidas INTEGER NOT NULL DEFAULT 0,
+        filas_validas INTEGER NOT NULL DEFAULT 0,
+        nuevos INTEGER NOT NULL DEFAULT 0,
+        aumentos INTEGER NOT NULL DEFAULT 0,
+        sin_cambios INTEGER NOT NULL DEFAULT 0,
+        disminuciones INTEGER NOT NULL DEFAULT 0,
+        errores INTEGER NOT NULL DEFAULT 0,
+        importe_total DECIMAL(12,2) NOT NULL DEFAULT 0,
+        puntos_generados INTEGER NOT NULL DEFAULT 0,
+        admin_id INTEGER REFERENCES admin_usuarios(id),
+        detalle TEXT NOT NULL DEFAULT '',
+        created_at TIMESTAMP DEFAULT NOW(),
+        UNIQUE (tienda_id, sha256)
+    )",
+    'crm_clientes_table' => "CREATE TABLE IF NOT EXISTS crm_clientes (
+        id SERIAL PRIMARY KEY,
+        tienda_id INTEGER NOT NULL REFERENCES tiendas(id),
+        dni VARCHAR(15) NOT NULL,
+        crm_codigo VARCHAR(50) NOT NULL DEFAULT '',
+        nombre_crm VARCHAR(200) NOT NULL DEFAULT '',
+        importe_acumulado DECIMAL(12,2) NOT NULL DEFAULT 0,
+        ultima_carga_id INTEGER REFERENCES crm_cargas(id),
+        cliente_id INTEGER REFERENCES clientes(id),
+        estado VARCHAR(20) NOT NULL DEFAULT 'sin_cuenta' CHECK (estado IN ('sin_cuenta','por_validar','en_revision','validado','rechazado')),
+        coincidencia_nombre INTEGER CHECK (coincidencia_nombre BETWEEN 0 AND 100),
+        validado_por INTEGER REFERENCES admin_usuarios(id),
+        validado_at TIMESTAMP,
+        nota_validacion TEXT NOT NULL DEFAULT '',
+        alerta TEXT NOT NULL DEFAULT '',
+        created_at TIMESTAMP DEFAULT NOW(),
+        updated_at TIMESTAMP DEFAULT NOW(),
+        UNIQUE (tienda_id, dni)
+    )",
+    'crm_clientes_estado_idx'  => "CREATE INDEX IF NOT EXISTS crm_clientes_estado_idx ON crm_clientes (tienda_id, estado)",
+    'crm_clientes_cliente_idx' => "CREATE INDEX IF NOT EXISTS crm_clientes_cliente_idx ON crm_clientes (cliente_id) WHERE cliente_id IS NOT NULL",
+    'crm_saldos_table' => "CREATE TABLE IF NOT EXISTS crm_saldos (
+        id SERIAL PRIMARY KEY,
+        crm_cliente_id INTEGER NOT NULL REFERENCES crm_clientes(id),
+        carga_id INTEGER NOT NULL REFERENCES crm_cargas(id),
+        importe_delta DECIMAL(12,2) NOT NULL CHECK (importe_delta > 0),
+        puntos INTEGER NOT NULL CHECK (puntos >= 0),
+        estado VARCHAR(20) NOT NULL DEFAULT 'retenido' CHECK (estado IN ('retenido','acreditado','anulado')),
+        movimiento_id INTEGER UNIQUE REFERENCES puntos_movimientos(id),
+        created_at TIMESTAMP DEFAULT NOW(),
+        UNIQUE (crm_cliente_id, carga_id),
+        CHECK (estado <> 'acreditado' OR movimiento_id IS NOT NULL)
+    )",
+    'crm_saldos_carga_idx' => "CREATE INDEX IF NOT EXISTS crm_saldos_carga_idx ON crm_saldos (carga_id)",
+    'puntos_movimientos_crm_saldo' => "ALTER TABLE puntos_movimientos ADD COLUMN IF NOT EXISTS crm_saldo_id INTEGER REFERENCES crm_saldos(id)",
+    // Un tramo del CRM se acredita una sola vez, garantizado por la BD
+    'puntos_movimientos_crm_saldo_unico' => "CREATE UNIQUE INDEX IF NOT EXISTS puntos_movimientos_crm_saldo_unico ON puntos_movimientos (crm_saldo_id) WHERE tipo = 'saldo_crm'",
+    'config_fuente_compras_tienda' => "ALTER TABLE config ADD COLUMN IF NOT EXISTS fuente_compras_tienda VARCHAR(10) NOT NULL DEFAULT 'manual' CHECK (fuente_compras_tienda IN ('manual','crm'))",
 ];
 
 foreach ($migraciones as $nombre => $sql) {
