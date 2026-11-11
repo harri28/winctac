@@ -100,6 +100,12 @@ function _acreditarCompraTienda(PDO $pdo, int $compraId, int $clienteId, float $
 // cuando el cliente se registre (acreditarComprasPendientes).
 // Devuelve ['ok' => bool, 'estado' => ..., 'puntos' => int, 'cliente' => nombre|null, 'error' => ...].
 function registrarCompraTienda(PDO $pdo, array $c, string $origen, ?int $adminId = null): array {
+    $fuenteStmt = $pdo->prepare('SELECT fuente_compras_tienda FROM config WHERE id = ?');
+    $fuenteStmt->execute([TIENDA_ID]);
+    if ($fuenteStmt->fetchColumn() === 'crm') {
+        return ['ok' => false, 'error' => 'Las compras de tienda llegan desde el CRM: el registro manual está deshabilitado.'];
+    }
+
     $dni         = normalizarDocumento((string) ($c['dni'] ?? ''));
     $comprobante = strtoupper(trim((string) ($c['comprobante'] ?? '')));
     $fecha       = normalizarFechaCompra((string) ($c['fecha'] ?? ''));

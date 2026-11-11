@@ -71,6 +71,9 @@ function limpiarBD(): void {
     }
     if ($existentes) $pdo->exec('TRUNCATE ' . implode(', ', $existentes) . ' RESTART IDENTITY CASCADE');
     $pdo->exec('UPDATE config SET puntos_activo = TRUE, puntos_por_sol = 1 WHERE id = 1');
+    if ($pdo->query("SELECT 1 FROM information_schema.columns WHERE table_name='config' AND column_name='fuente_compras_tienda'")->fetchColumn()) {
+        $pdo->exec("UPDATE config SET fuente_compras_tienda = 'manual' WHERE id = 1");
+    }
 }
 function crearAdmin(string $rol = 'admin'): int {
     $pdo = getDB();

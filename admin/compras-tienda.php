@@ -113,6 +113,7 @@ $kpi->execute([TIENDA_ID]);
 $kpi = $kpi->fetch();
 
 $cfgP = getShopConfig();
+$fuenteCrm = (($cfgP['fuente_compras_tienda'] ?? 'manual') === 'crm');
 $estadosLabel = [
     'otorgado'  => ['Puntos acreditados', '#dcfce7', '#166534'],
     'pendiente' => ['Pendiente de afiliación', '#fef9c3', '#854d0e'],
@@ -132,6 +133,9 @@ $estadosLabel = [
 <?php if ($error): ?><div class="alert alert-error"><?= htmlspecialchars($error) ?></div><?php endif; ?>
 <?php if (empty($cfgP['puntos_activo'])): ?>
 <div class="alert alert-error">El programa de puntos está desactivado. Actívalo en <a href="<?= BASE_URL ?>/admin/puntos.php">Programa de puntos</a> para registrar compras.</div>
+<?php endif; ?>
+<?php if ($fuenteCrm): ?>
+<div class="alert alert-error">Las compras de tienda llegan desde el CRM: el registro manual está deshabilitado.</div>
 <?php endif; ?>
 <?php if ($resImport && $resImport['errores']): ?>
 <details class="card" style="margin-bottom:20px;font-size:.85rem" open>
@@ -156,6 +160,7 @@ $estadosLabel = [
     <?php endforeach; ?>
 </div>
 
+<?php if (!$fuenteCrm): ?>
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:20px;align-items:start;margin-bottom:20px">
     <div class="card">
         <div class="card-title"><i class="fas fa-plus"></i> Registrar compra</div>
@@ -200,6 +205,7 @@ $estadosLabel = [
         <div class="form-hint" style="margin-top:10px">También pueden llegar automáticamente por la API: <code>POST /api/erp.php?action=compras</code> (ver Integración ERP).</div>
     </div>
 </div>
+<?php endif; ?>
 
 <form method="GET" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">
     <input type="text" name="q" class="form-control" placeholder="Buscar DNI, comprobante o cliente" value="<?= htmlspecialchars($q) ?>" style="max-width:280px">
