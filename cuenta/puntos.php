@@ -8,6 +8,7 @@ require_once __DIR__ . '/../config/database.php';
 
 require_once __DIR__ . '/../includes/puntos.php';
 require_once __DIR__ . '/../includes/identidad.php';
+require_once __DIR__ . '/../includes/crm.php';   // define crmVincularCliente(): completar DNI vincula con el padrón CRM
 
 requireClienteAuth();
 
@@ -54,7 +55,9 @@ $movimientos = $pdo->prepare('SELECT * FROM puntos_movimientos WHERE cliente_id 
 $movimientos->execute([clienteId()]);
 $movimientos = $movimientos->fetchAll();
 
-$tipoLabel   = ['ganado' => 'Ganado', 'canjeado' => 'Canjeado', 'revertido' => 'Revertido', 'ajuste_admin' => 'Ajuste'];
+$tipoLabel   = ['ganado' => 'Ganado', 'canjeado' => 'Canjeado', 'revertido' => 'Revertido', 'ajuste_admin' => 'Ajuste', 'saldo_crm' => 'Compras en tienda'];
+// Saldo CRM pendiente de validar: solo el aviso, nunca montos ni puntos del CRM
+$avisoCrm = crmMensajeCliente($pdo, clienteId());
 $estadoLabel = ['activo' => 'Activo', 'usado' => 'Usado', 'vencido' => 'Vencido'];
 ?>
 
@@ -74,6 +77,11 @@ $estadoLabel = ['activo' => 'Activo', 'usado' => 'Usado', 'vencido' => 'Vencido'
             </div>
         </div>
 
+        <?php if ($avisoCrm): ?>
+        <div class="alert" style="background:var(--primary-bg);color:var(--text);border-left:4px solid var(--primary);margin-bottom:24px">
+            <i class="fas fa-store" style="color:var(--primary)"></i> <?= htmlspecialchars($avisoCrm) ?>
+        </div>
+        <?php endif; ?>
         <?php if ($dniMsg): ?><div class="alert alert-success"><?= htmlspecialchars($dniMsg) ?></div><?php endif; ?>
         <?php if (!$clienteDni): ?>
         <div class="card" style="margin-bottom:24px;border-left:4px solid var(--primary)">

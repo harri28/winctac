@@ -7,6 +7,7 @@ require_once __DIR__ . '/../includes/auth_cliente.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/puntos.php';
 require_once __DIR__ . '/../includes/identidad.php';
+require_once __DIR__ . '/../includes/crm.php';   // define crmVincularCliente(): el alta vincula el DNI con el padrón CRM
 
 if (clienteLogueado()) { header('Location: ' . BASE_URL . '/'); exit; }
 
@@ -28,6 +29,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     ]);
     if ($r['ok']) {
         loginCliente($r['cliente']);
+        // Solo el aviso: ningún monto ni punto del CRM hasta validar la identidad
+        if ($aviso = crmMensajeCliente(getDB(), (int) $r['cliente']['id'])) setFlashToast($aviso, 'info');
         header('Location: ' . redirectInterno($_GET['redirect'] ?? null));
         exit;
     }

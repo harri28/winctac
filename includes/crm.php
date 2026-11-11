@@ -150,7 +150,7 @@ function crmAplicarCarga(PDO $pdo, array $validas, array $meta, bool $simular): 
 
     $res = [
         'carga_id' => null, 'nuevos' => 0, 'aumentos' => 0, 'sin_cambios' => 0, 'disminuciones' => 0,
-        'acreditados_directo' => 0, 'importe_total' => 0.0, 'puntos_generados' => 0,
+        'acreditados_directo' => 0, 'vinculados' => 0, 'importe_total' => 0.0, 'puntos_generados' => 0,
     ];
     $disminuidos = [];
 
@@ -195,8 +195,10 @@ function crmAplicarCarga(PDO $pdo, array $validas, array $meta, bool $simular): 
         $st->execute([TIENDA_ID]);
         foreach ($st as $c) $existentes[$c['dni']] = $c;
 
-        $insCliente = $pdo->prepare('INSERT INTO crm_clientes (tienda_id, dni, crm_codigo, nombre_crm, importe_acumulado, ultima_carga_id)
-            VALUES (?, ?, ?, ?, ?, ?) RETURNING id');
+        $insCliente = $pdo->prepare('INSERT INTO crm_clientes (tienda_id, dni, crm_codigo, nombre_crm, importe_acumulado, ultima_carga_id,
+            cliente_id, estado, coincidencia_nombre) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id');
+        // DNI nuevo en el padrón cuya cuenta web ya existe (se registró antes de la carga)
+        $buscarCuenta = $pdo->prepare('SELECT id, nombre, apellidos FROM clientes WHERE dni = ?');
         $updImporte = $pdo->prepare('UPDATE crm_clientes SET crm_codigo = ?, nombre_crm = ?, importe_acumulado = ?, ultima_carga_id = ?, updated_at = NOW()
             WHERE id = ? AND tienda_id = ?');
         $updDatos = $pdo->prepare('UPDATE crm_clientes SET crm_codigo = ?, nombre_crm = ?, updated_at = NOW() WHERE id = ? AND tienda_id = ?');
@@ -211,9 +213,22 @@ function crmAplicarCarga(PDO $pdo, array $validas, array $meta, bool $simular): 
             $c = $existentes[$dni] ?? null;
 
             if (!$c) {
-                $insCliente->execute([TIENDA_ID, $dni, $f['codigo'], $f['nombre'], $importe, $cargaId]);
+                $buscarCuenta->execute([$dni]);
+                $cuenta = $buscarCuenta->fetch();
+                $v = $cuenta ? crmEstadoPorNombre(trim($cuenta['nombre'] . ' ' . ($cuenta['apellidos'] ?? '')), $f['nombre'])
+                             : ['estado' => 'sin_cuenta', 'puntaje' => null];
+                $insCliente->execute([TIENDA_ID, $dni, $f['codigo'], $f['nombre'], $importe, $cargaId,
+                    $cuenta ? (int) $cuenta['id'] : null, $v['estado'], $v['puntaje']]);
                 $crmClienteId = (int) $insCliente->fetchColumn();
                 $res['nuevos']++;
+                if ($cuenta) {
+                    // Vinculada, pero los tramos siguen retenidos hasta validar la identidad
+                    $res['vinculados']++;
+                    registrarEvento($pdo, $adminId, 'crm_vinculo', 'crm_cliente', $crmClienteId, [
+                        'cliente_id' => (int) $cuenta['id'], 'estado' => $v['estado'], 'coincidencia' => $v['puntaje'],
+                        'origen' => 'carga', 'carga_id' => $cargaId,
+                    ]);
+                }
                 $delta = $f['centimos'];
             } else {
                 $crmClienteId = (int) $c['id'];
@@ -271,6 +286,7 @@ function crmAplicarCarga(PDO $pdo, array $validas, array $meta, bool $simular): 
             'origen' => $origen, 'referencia' => (string) ($meta['referencia'] ?? ''), 'sha256' => $sha256, 'fecha_corte' => $corte,
             'nuevos' => $res['nuevos'], 'aumentos' => $res['aumentos'], 'sin_cambios' => $res['sin_cambios'],
             'disminuciones' => $res['disminuciones'], 'errores' => count($errores), 'acreditados_directo' => $res['acreditados_directo'],
+            'vinculados' => $res['vinculados'],
             'importe_total' => $res['importe_total'], 'puntos_generados' => $res['puntos_generados'],
         ]);
 
@@ -314,4 +330,84 @@ function crmAcreditarTramo(PDO $pdo, int $saldoId, int $clienteId, ?int $adminId
     $pdo->prepare("UPDATE crm_saldos SET estado = 'acreditado', movimiento_id = ? WHERE id = ?")->execute([$movId, $saldoId]);
     $pdo->prepare('UPDATE clientes SET puntos_saldo = puntos_saldo + ? WHERE id = ?')->execute([$puntos, $clienteId]);
     return $puntos;
+}
+
+// ── Vínculo con la cuenta web (registro y "completar DNI") ───
+
+// Único texto que ve el cliente mientras su saldo CRM espera validación:
+// nunca montos ni puntos (spec 4.7 y 6.3).
+const CRM_MSG_CLIENTE = 'Tienes compras registradas en nuestra tienda. Acércate con tu DNI para activarlas.';
+
+// Estado al vincular: por_validar si el nombre coincide (6.2), si no en_revision.
+function crmEstadoPorNombre(string $nombreWeb, string $nombreCrm): array {
+    $c = coincidenciaNombre($nombreWeb, $nombreCrm);
+    return ['estado' => $c['coincide'] ? 'por_validar' : 'en_revision', 'puntaje' => $c['puntaje']];
+}
+
+// Vincula la cuenta $clienteId con su fila del padrón (mismo DNI normalizado, TIENDA_ID).
+//  - sin_cuenta → guarda cliente_id y coincidencia, pasa a por_validar / en_revision.
+//  - validado sin cuenta que conserve ese DNI (titular anonimizado) → se vincula la
+//    cuenta nueva sin acreditar nada: lo ya acreditado se quedó en la cuenta anterior.
+//  - ya vinculada a esta misma cuenta → no cambia nada.
+// Devuelve el estado de la fila vinculada a esta cuenta, o null si el DNI no está
+// en el padrón (o su fila pertenece a otra cuenta). Nada se acredita aquí.
+function crmVincularCliente(PDO $pdo, int $clienteId, string $dni, string $nombreWeb): ?string {
+    $dni = normalizarDocumento($dni);
+    if (!documentoValido($dni)) return null;
+
+    $propia = !$pdo->inTransaction();
+    if ($propia) $pdo->beginTransaction();
+    try {
+        // Espera a una carga en curso (SHARE ROW EXCLUSIVE): o la carga ve esta
+        // cuenta y la vincula, o aquí se ve la fila nueva del padrón.
+        $pdo->exec('LOCK TABLE crm_cargas IN SHARE MODE');
+        $st = $pdo->prepare('SELECT cc.id, cc.estado, cc.cliente_id, cc.nombre_crm, cl.dni AS dni_cuenta
+            FROM crm_clientes cc LEFT JOIN clientes cl ON cl.id = cc.cliente_id
+            WHERE cc.tienda_id = ? AND cc.dni = ? FOR UPDATE OF cc');
+        $st->execute([TIENDA_ID, $dni]);
+        $c = $st->fetch();
+
+        $estado = null;
+        if ($c && (int) $c['cliente_id'] === $clienteId) {
+            $estado = $c['estado'];
+        } elseif ($c && $c['estado'] === 'sin_cuenta' && $c['cliente_id'] === null) {
+            $v = crmEstadoPorNombre($nombreWeb, $c['nombre_crm']);
+            $pdo->prepare('UPDATE crm_clientes SET cliente_id = ?, coincidencia_nombre = ?, estado = ?, updated_at = NOW()
+                WHERE id = ? AND tienda_id = ?')->execute([$clienteId, $v['puntaje'], $v['estado'], $c['id'], TIENDA_ID]);
+            registrarEvento($pdo, null, 'crm_vinculo', 'crm_cliente', (int) $c['id'], [
+                'cliente_id' => $clienteId, 'estado' => $v['estado'], 'coincidencia' => $v['puntaje'], 'origen' => 'cuenta',
+            ]);
+            $estado = $v['estado'];
+        } elseif ($c && $c['estado'] === 'validado'
+            && ($c['cliente_id'] === null || normalizarDocumento((string) $c['dni_cuenta']) !== $dni)) {
+            $v = coincidenciaNombre($nombreWeb, $c['nombre_crm']);
+            $pdo->prepare('UPDATE crm_clientes SET cliente_id = ?, coincidencia_nombre = ?, updated_at = NOW()
+                WHERE id = ? AND tienda_id = ?')->execute([$clienteId, $v['puntaje'], $c['id'], TIENDA_ID]);
+            registrarEvento($pdo, null, 'crm_vinculo', 'crm_cliente', (int) $c['id'], [
+                'cliente_id' => $clienteId, 'cliente_anterior' => $c['cliente_id'] === null ? null : (int) $c['cliente_id'],
+                'estado' => 'validado', 'coincidencia' => $v['puntaje'], 'origen' => 'cuenta',
+                'nota' => 'DNI ya validado (cuenta anterior anonimizada): no se acreditan los tramos ya acreditados',
+            ]);
+            $estado = 'validado';
+        }
+
+        if ($propia) $pdo->commit();
+        return $estado;
+    } catch (Throwable $e) {
+        if ($propia && $pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+}
+
+// Estado CRM de la cuenta (null si no está vinculada a ninguna fila del padrón).
+function crmEstadoCliente(PDO $pdo, int $clienteId): ?string {
+    $st = $pdo->prepare('SELECT estado FROM crm_clientes WHERE tienda_id = ? AND cliente_id = ? ORDER BY id LIMIT 1');
+    $st->execute([TIENDA_ID, $clienteId]);
+    $e = $st->fetchColumn();
+    return $e === false ? null : (string) $e;
+}
+
+// Aviso para el cliente mientras su saldo CRM espera validación; null en otro caso.
+function crmMensajeCliente(PDO $pdo, int $clienteId): ?string {
+    return in_array(crmEstadoCliente($pdo, $clienteId), ['por_validar', 'en_revision'], true) ? CRM_MSG_CLIENTE : null;
 }

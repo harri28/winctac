@@ -16,6 +16,7 @@ const ADMIN_SECCIONES = [
     'fidelizacion' => ['Fidelización', 'fa-gift', [
         'puntos'         => ['puntos.php',         'fa-star',          'Programa de puntos'],
         'compras_tienda' => ['compras-tienda.php', 'fa-cash-register', 'Compras en tienda'],
+        'clientes_crm'   => ['clientes-crm.php',   'fa-address-book',  'Clientes CRM'],
         'recompensas'    => ['recompensas.php',    'fa-award',         'Beneficios / Recompensas'],
         'cupones'        => ['cupones.php',        'fa-ticket',        'Cupones'],
         'niveles'        => ['niveles.php',        'fa-layer-group',   'Niveles de cliente'],
