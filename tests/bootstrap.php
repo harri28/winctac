@@ -21,6 +21,12 @@ ini_set('session.use_cookies', '0');
 ini_set('session.cache_limiter', '');
 require_once $raiz . '/config/app.php';
 
+// Salvaguarda: nunca ejecutar operaciones destructivas fuera de la BD de pruebas.
+if (getDB()->query('SELECT current_database()')->fetchColumn() !== 'selvadigital_test') {
+    fwrite(STDERR, "ABORTADO: las pruebas no estan conectadas a selvadigital_test" . PHP_EOL);
+    exit(1);
+}
+
 getDB()->exec(file_get_contents($raiz . '/database/schema.sql'));
 ob_start();
 include $raiz . '/database/migrar.php';
@@ -56,6 +62,9 @@ function assertThrows(callable $fn, string $sqlstateOMensaje): void {
 }
 function limpiarBD(): void {
     $pdo = getDB();
+    if ($pdo->query('SELECT current_database()')->fetchColumn() !== 'selvadigital_test') {
+        throw new RuntimeException('limpiarBD: la conexion no es selvadigital_test, abortado');
+    }
     $existentes = [];
     foreach (['clientes', 'puntos_movimientos', 'puntos_cupones', 'compras_tienda', 'crm_cargas', 'crm_clientes', 'crm_saldos', 'auditoria_eventos'] as $t) {
         if ($pdo->query("SELECT to_regclass('public.$t')")->fetchColumn()) $existentes[] = $t;
