@@ -5,6 +5,34 @@ require_once __DIR__ . '/includes/header.php';
 
 $pdo = getDB();
 
+// ── Pestañas de esta pantalla (lista vs. config de API ERP) ──
+$tab = ($_GET['tab'] ?? 'lista') === 'api' ? 'api' : 'lista';
+$apiOk  = '';
+$apiErr = '';
+
+// POST handlers de la pestaña "Configurar Api". El check CSRF corre en
+// admin/includes/header.php para todo POST, no hace falta validarlo aquí.
+$accionApi = $_POST['accion_api'] ?? '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $accionApi === 'generar_token') {
+    $pdo->prepare('UPDATE config SET erp_api_token = ?, updated_at = NOW() WHERE id = ?')
+        ->execute([bin2hex(random_bytes(24)), TIENDA_ID]);
+    setFlashToast('Se generó un token nuevo. El anterior dejó de funcionar.', 'success');
+    header('Location: ' . BASE_URL . '/admin/productos.php?tab=api'); exit;
+}
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $accionApi === 'revocar_token') {
+    $pdo->prepare("UPDATE config SET erp_api_token = '', updated_at = NOW() WHERE id = ?")->execute([TIENDA_ID]);
+    setFlashToast('La API de integración quedó desactivada.', 'success');
+    header('Location: ' . BASE_URL . '/admin/productos.php?tab=api'); exit;
+}
+
+// Token actual (vacío = API apagada). Solo se consulta cuando estamos en esa pestaña.
+$apiToken = '';
+if ($tab === 'api') {
+    $t = $pdo->prepare('SELECT erp_api_token FROM config WHERE id = ?');
+    $t->execute([TIENDA_ID]);
+    $apiToken = (string) $t->fetchColumn();
+}
+
 // ── Filtros (server-side: con miles de productos no se puede cargar todo y filtrar en JS) ──
 $fBuscar = trim($_GET['buscar'] ?? '');
 $fCat    = trim($_GET['cat'] ?? '');
@@ -70,20 +98,114 @@ function paginaUrl(int $n, string $buscar, string $cat, string $estado): string 
 <div class="admin-topbar">
     <div>
         <h1 class="admin-page-title"><i class="fas fa-box"></i> Productos</h1>
+        <?php if ($tab === 'lista'): ?>
         <p style="color:var(--text-muted);font-size:.83rem;margin-top:2px">
             <?= $totalGeneral ?> productos · <span style="color:var(--success)"><?= $totalActivos ?> activos</span> · <span style="color:var(--text-muted)"><?= $totalInactivos ?> inactivos</span>
             <?php if ($fBuscar !== '' || $fCat !== '' || $fEstado !== ''): ?>
             · <?= $totalFiltrados ?> coinciden con el filtro
             <?php endif; ?>
         </p>
+        <?php else: ?>
+        <p style="color:var(--text-muted);font-size:.83rem;margin-top:2px">
+            Credenciales para que un sistema externo (ERP, app móvil, etc.) actualice costos, precios y stock.
+        </p>
+        <?php endif; ?>
     </div>
+    <?php if ($tab === 'lista'): ?>
     <div style="display:flex;gap:10px">
         <button onclick="toggleTodos(true)" class="btn btn-secondary" style="font-size:.83rem"><i class="fas fa-eye"></i> Activar todos</button>
         <button onclick="toggleTodos(false)" class="btn btn-secondary" style="font-size:.83rem"><i class="fas fa-eye-slash"></i> Desactivar todos</button>
         <a href="<?= BASE_URL ?>/admin/importar-productos.php" class="btn btn-secondary" style="font-size:.83rem"><i class="fas fa-file-import"></i> Importar productos</a>
         <button onclick="abrirNuevo()" class="btn btn-primary" style="font-size:.83rem"><i class="fas fa-plus"></i> Nuevo producto</button>
     </div>
+    <?php endif; ?>
 </div>
+
+<!-- Pestañas -->
+<div style="display:flex;gap:4px;border-bottom:2px solid var(--border);margin:0 0 20px 0">
+    <?php foreach ([['lista','fa-table-list','Productos'], ['api','fa-plug','Configurar Api']] as [$t, $ico, $lbl]): ?>
+    <a href="?tab=<?= $t ?>" style="padding:10px 16px;text-decoration:none;font-size:.85rem;font-weight:600;border-bottom:2px solid <?= $tab === $t ? 'var(--primary)' : 'transparent' ?>;margin-bottom:-2px;color:<?= $tab === $t ? 'var(--primary)' : 'var(--text-muted)' ?>">
+        <i class="fas <?= $ico ?>"></i> <?= $lbl ?>
+    </a>
+    <?php endforeach; ?>
+</div>
+
+<?php if ($tab === 'api'): ?>
+<div class="card" style="max-width:720px">
+    <div class="card-title"><i class="fas fa-plug"></i> API de integración ERP</div>
+    <p style="color:var(--text-muted);font-size:.85rem;margin-bottom:16px">
+        El token autentica al sistema externo que llama al endpoint. Si lo revocas o regeneras, el token anterior deja de funcionar al instante.
+        Documentación completa: <a href="<?= BASE_URL ?>/docs/integracion-erp.md" target="_blank" style="color:var(--primary)">docs/integracion-erp.md</a>.
+    </p>
+
+    <div class="form-group">
+        <label class="form-label">Endpoint (base URL)</label>
+        <div style="display:flex;gap:6px">
+            <input type="text" id="api-url" class="form-control" readonly value="<?= htmlspecialchars(BASE_URL . '/api/erp.php') ?>" style="font-family:monospace;background:var(--surface-3)">
+            <button type="button" class="btn btn-secondary" onclick="copiarTexto('api-url', this)" style="white-space:nowrap"><i class="fas fa-copy"></i> Copiar</button>
+        </div>
+        <div class="form-hint">Acciones: <code>?action=ping</code>, <code>?action=productos</code>, <code>?action=compras</code>. Header: <code>Authorization: Bearer &lt;token&gt;</code>.</div>
+    </div>
+
+    <div class="form-group">
+        <label class="form-label">
+            Token actual
+            <?php if ($apiToken): ?>
+            <span class="badge" style="background:var(--success-bg);color:#166534;margin-left:6px">API activa</span>
+            <?php else: ?>
+            <span class="badge" style="background:#fef3c7;color:#92400e;margin-left:6px">Desactivada</span>
+            <?php endif; ?>
+        </label>
+        <?php if ($apiToken): ?>
+        <div style="display:flex;gap:6px">
+            <input type="password" id="api-token" class="form-control" readonly value="<?= htmlspecialchars($apiToken) ?>" style="font-family:monospace">
+            <button type="button" class="btn btn-secondary" onclick="toggleVerToken(this)" style="white-space:nowrap"><i class="fas fa-eye"></i> Ver</button>
+            <button type="button" class="btn btn-secondary" onclick="copiarTexto('api-token', this)" style="white-space:nowrap"><i class="fas fa-copy"></i> Copiar</button>
+        </div>
+        <?php else: ?>
+        <div style="padding:14px;background:var(--surface-3);border-radius:8px;color:var(--text-muted);font-size:.85rem">
+            Todavía no hay token. Genera uno para habilitar el endpoint.
+        </div>
+        <?php endif; ?>
+    </div>
+
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px">
+        <form method="POST" onsubmit="return confirm('Esto invalida el token actual. ¿Continuar?');" style="margin:0">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrfToken()) ?>">
+            <input type="hidden" name="accion_api" value="generar_token">
+            <button type="submit" class="btn btn-primary" style="font-size:.83rem">
+                <i class="fas fa-key"></i> <?= $apiToken ? 'Regenerar token' : 'Generar token' ?>
+            </button>
+        </form>
+        <?php if ($apiToken): ?>
+        <form method="POST" onsubmit="return confirm('Esto apaga la API para esta tienda. ¿Continuar?');" style="margin:0">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrfToken()) ?>">
+            <input type="hidden" name="accion_api" value="revocar_token">
+            <button type="submit" class="btn btn-secondary" style="font-size:.83rem;color:var(--danger)">
+                <i class="fas fa-ban"></i> Desactivar API
+            </button>
+        </form>
+        <?php endif; ?>
+    </div>
+</div>
+
+<script>
+function copiarTexto(id, btn) {
+    const el = document.getElementById(id);
+    const prev = el.type;
+    el.type = 'text'; el.select(); document.execCommand('copy'); el.type = prev;
+    const original = btn.innerHTML;
+    btn.innerHTML = '<i class="fas fa-check"></i> Copiado';
+    setTimeout(() => { btn.innerHTML = original; }, 1500);
+}
+function toggleVerToken(btn) {
+    const el = document.getElementById('api-token');
+    el.type = el.type === 'password' ? 'text' : 'password';
+    btn.innerHTML = el.type === 'text' ? '<i class="fas fa-eye-slash"></i> Ocultar' : '<i class="fas fa-eye"></i> Ver';
+}
+</script>
+
+<?php else: ?>
 
 <?php if (!$categorias): ?>
 <div class="alert alert-warning">
@@ -897,3 +1019,5 @@ function mostrarMsg(texto, ok) {
     msg.textContent = texto;
 }
 </script>
+
+<?php endif; // end tab switch ?>
