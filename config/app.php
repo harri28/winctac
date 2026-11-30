@@ -3,6 +3,14 @@
 // CONFIGURACIÓN GLOBAL DE LA APLICACIÓN
 // ============================================================
 
+// Polyfill para PHP 7.4 (prod corre 7.4; dev local corre 8+).
+// Nativo en 8.0+, así que el function_exists lo salta.
+if (!function_exists('str_contains')) {
+    function str_contains(string $haystack, string $needle): bool {
+        return $needle === '' || strpos($haystack, $needle) !== false;
+    }
+}
+
 if (session_status() === PHP_SESSION_NONE) {
     ini_set('session.use_strict_mode', '1');
     session_set_cookie_params([
