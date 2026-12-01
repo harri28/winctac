@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 640" role="img" aria-labelledby="t">
+  <title id="t">Una emprendedora frente a su pequeño negocio, con monedas, una tarjeta y una flecha de crecimiento</title>
+  <!-- fondo -->
+  <circle cx="420" cy="320" r="290" fill="#E7EFE9"/>
+  <circle cx="660" cy="130" r="70" fill="#F2C14E" opacity=".35"/>
+  <!-- suelo -->
+  <ellipse cx="400" cy="560" rx="330" ry="28" fill="#0F3D3E" opacity=".12"/>
+  <!-- tienda -->
+  <rect x="150" y="250" width="380" height="300" rx="6" fill="#FFFDF7" stroke="#0F3D3E" stroke-width="6"/>
+  <rect x="135" y="215" width="410" height="48" rx="6" fill="#0F3D3E"/>
+  <text x="340" y="248" text-anchor="middle" font-family="Georgia, serif" font-size="26" font-weight="700" fill="#FFFDF7" letter-spacing="3">MI NEGOCIO</text>
+  <!-- toldo -->
+  <g stroke="#0F3D3E" stroke-width="5">
+    <path d="M150 263 h54 v40 a27 27 0 0 1 -54 0z" fill="#E0A526"/>
+    <path d="M204 263 h54 v40 a27 27 0 0 1 -54 0z" fill="#FFFDF7"/>
+    <path d="M258 263 h54 v40 a27 27 0 0 1 -54 0z" fill="#E0A526"/>
+    <path d="M312 263 h54 v40 a27 27 0 0 1 -54 0z" fill="#FFFDF7"/>
+    <path d="M366 263 h54 v40 a27 27 0 0 1 -54 0z" fill="#E0A526"/>
+    <path d="M420 263 h55 v40 a27.5 27.5 0 0 1 -55 0z" fill="#FFFDF7"/>
+    <path d="M475 263 h55 v40 a27.5 27.5 0 0 1 -55 0z" fill="#E0A526"/>
+  </g>
+  <!-- vitrina -->
+  <rect x="180" y="345" width="190" height="130" rx="4" fill="#D6E6E0" stroke="#0F3D3E" stroke-width="5"/>
+  <g fill="#C8553D"><rect x="200" y="400" width="26" height="60" rx="3"/><rect x="236" y="385" width="26" height="75" rx="3" fill="#E0A526"/><rect x="272" y="410" width="26" height="50" rx="3"/><rect x="308" y="375" width="44" height="85" rx="3" fill="#0F3D3E" opacity=".75"/></g>
+  <line x1="180" y1="460" x2="370" y2="460" stroke="#0F3D3E" stroke-width="5"/>
+  <!-- puerta -->
+  <rect x="400" y="345" width="100" height="205" rx="4" fill="#C8553D" stroke="#0F3D3E" stroke-width="5"/>
+  <circle cx="484" cy="450" r="6" fill="#F2C14E"/>
+  <rect x="415" y="362" width="70" height="38" rx="3" fill="#FFFDF7" stroke="#0F3D3E" stroke-width="3"/>
+  <text x="450" y="387" text-anchor="middle" font-family="Arial, sans-serif" font-size="12.5" font-weight="700" fill="#0F3D3E">ABIERTO</text>
+  <!-- persona -->
+  <g transform="translate(590 300)">
+    <path d="M-50 250 q0 -120 50 -130 q50 10 50 130z" fill="#0F3D3E"/>
+    <rect x="-14" y="98" width="28" height="30" rx="8" fill="#B5764A"/>
+    <circle cx="0" cy="72" r="40" fill="#B5764A"/>
+    <path d="M-42 70 q0 -52 44 -52 q44 0 42 52 q-12 -30 -44 -32 q-30 2 -42 32z" fill="#2B1B14"/>
+    <path d="M-40 70 q-6 40 6 62 l8 -40z" fill="#2B1B14"/>
+    <circle cx="-13" cy="76" r="4" fill="#2B1B14"/><circle cx="15" cy="76" r="4" fill="#2B1B14"/>
+    <path d="M-8 94 q9 7 18 0" stroke="#2B1B14" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <!-- brazo con tablet -->
+    <path d="M-38 150 q-40 30 -52 70" stroke="#0F3D3E" stroke-width="26" stroke-linecap="round" fill="none"/>
+    <rect x="-130" y="170" width="70" height="92" rx="8" transform="rotate(-14 -95 216)" fill="#FFFDF7" stroke="#2B1B14" stroke-width="4"/>
+    <polyline points="-118,236 -104,222 -92,228 -74,200" transform="rotate(-14 -95 216)" fill="none" stroke="#C8553D" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="-88" cy="234" r="11" fill="#B5764A"/>
+  </g>
+  <!-- tarjeta flotante -->
+  <g transform="rotate(-10 640 170)">
+    <rect x="575" y="130" width="130" height="82" rx="10" fill="#0F3D3E"/>
+    <rect x="590" y="150" width="26" height="20" rx="4" fill="#F2C14E"/>
+    <rect x="590" y="186" width="90" height="7" rx="3" fill="#E7EFE9" opacity=".7"/>
+  </g>
+  <!-- monedas -->
+  <g stroke="#0F3D3E" stroke-width="4">
+    <ellipse cx="110" cy="540" rx="40" ry="12" fill="#E0A526"/>
+    <path d="M70 540 v-14 a40 12 0 0 0 80 0 v14" fill="#E0A526"/>
+    <ellipse cx="110" cy="526" rx="40" ry="12" fill="#F2C14E"/>
+    <path d="M70 526 v-14 a40 12 0 0 0 80 0 v14" fill="#E0A526"/>
+    <ellipse cx="110" cy="512" rx="40" ry="12" fill="#F2C14E"/>
+    <text x="110" y="518" text-anchor="middle" font-family="Georgia, serif" font-size="16" font-weight="700" fill="#0F3D3E" stroke="none">S/</text>
+  </g>
+  <!-- flecha de crecimiento -->
+  <polyline points="120,190 190,150 245,170 320,95" fill="none" stroke="#C8553D" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="335,80 300,88 325,115" fill="#C8553D"/>
+</svg>
