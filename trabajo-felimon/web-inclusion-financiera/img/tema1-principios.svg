@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 420" role="img" aria-labelledby="t">
+  <title id="t">Tres pilares que sostienen la inclusión financiera: acceso, uso y calidad</title>
+  <rect width="600" height="420" fill="#E7EFE9"/>
+  <circle cx="500" cy="80" r="60" fill="#F2C14E" opacity=".35"/>
+  <!-- frontón -->
+  <polygon points="300,40 520,120 80,120" fill="#0F3D3E"/>
+  <polygon points="300,66 470,112 130,112" fill="#E0A526"/>
+  <text x="300" y="104" text-anchor="middle" font-family="Georgia, serif" font-size="22" font-weight="700" fill="#0F3D3E">INCLUSIÓN</text>
+  <rect x="90" y="120" width="420" height="20" fill="#0F3D3E"/>
+  <!-- pilares -->
+  <g fill="#FFFDF7" stroke="#0F3D3E" stroke-width="5">
+    <rect x="120" y="140" width="76" height="190"/>
+    <rect x="262" y="140" width="76" height="190"/>
+    <rect x="404" y="140" width="76" height="190"/>
+  </g>
+  <g stroke="#0F3D3E" stroke-width="3" opacity=".35">
+    <line x1="145" y1="150" x2="145" y2="320"/><line x1="171" y1="150" x2="171" y2="320"/>
+    <line x1="287" y1="150" x2="287" y2="320"/><line x1="313" y1="150" x2="313" y2="320"/>
+    <line x1="429" y1="150" x2="429" y2="320"/><line x1="455" y1="150" x2="455" y2="320"/>
+  </g>
+  <rect x="80" y="330" width="440" height="24" fill="#0F3D3E"/>
+  <rect x="60" y="354" width="480" height="20" fill="#C8553D"/>
+  <g font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#0F3D3E" text-anchor="middle">
+    <rect x="104" y="220" width="108" height="34" rx="17" fill="#F2C14E"/><text x="158" y="243">ACCESO</text>
+    <rect x="252" y="220" width="96" height="34" rx="17" fill="#F2C14E"/><text x="300" y="243">USO</text>
+    <rect x="388" y="220" width="108" height="34" rx="17" fill="#F2C14E"/><text x="442" y="243">CALIDAD</text>
+  </g>
+</svg>

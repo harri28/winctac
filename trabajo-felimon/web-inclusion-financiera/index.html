@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crédito que incluye | Inclusión financiera y mipymes en el Perú</title>
+<meta name="description" content="La inclusión financiera y el acceso al crédito de las mipymes en el Perú. Trabajo de Comunicación y Redacción Científica, Carrera de Derecho, 2026-2.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --verde:#0F3D3E; --verde-2:#1D5A5B; --menta:#E7EFE9;
+    --ocre:#E0A526; --sol:#F2C14E; --teja:#C8553D;
+    --crema:#FBF8F1; --papel:#FFFDF7; --tinta:#1E2A2A; --gris:#5B6B6A;
+    --radio:18px;
+    --serif:"Fraunces", Georgia, "Times New Roman", serif;
+    --sans:"DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth; scroll-padding-top:80px}
+  body{margin:0; font-family:var(--sans); color:var(--tinta); background:var(--crema); line-height:1.65; font-size:17px}
+  img{max-width:100%; height:auto; display:block}
+  a{color:var(--verde-2)}
+  .contenedor{width:min(1120px, 92vw); margin-inline:auto}
+  .contenedor > *, .panel > *, .libro > *{min-width:0}
+  h1,h2,h3{font-family:var(--serif); color:var(--verde); line-height:1.15; margin:0 0 .5em}
+  h2{font-size:clamp(1.9rem, 4vw, 2.7rem)}
+  h3{font-size:1.3rem}
+  p{margin:0 0 1em}
+  .saltar{position:absolute; left:-999px}
+  .saltar:focus{left:12px; top:12px; background:var(--papel); padding:8px 12px; z-index:99}
+
+  /* Navegación */
+  header.barra{position:sticky; top:0; z-index:20; background:rgba(251,248,241,.92); backdrop-filter:blur(8px); border-bottom:1px solid rgba(15,61,62,.1)}
+  .barra .contenedor{display:flex; align-items:center; justify-content:space-between; gap:16px; height:68px}
+  .logo{font-family:var(--serif); font-weight:700; font-size:1.25rem; color:var(--verde); text-decoration:none; display:flex; align-items:center; gap:10px}
+  .logo span.punto{width:14px; height:14px; border-radius:50%; background:var(--ocre); box-shadow:8px 0 0 var(--teja)}
+  .menu{display:flex; gap:22px; list-style:none; margin:0; padding:0}
+  .menu a{text-decoration:none; color:var(--tinta); font-weight:500; font-size:.95rem}
+  .menu a:hover{color:var(--teja)}
+  .boton-menu{display:none; background:none; border:2px solid var(--verde); border-radius:10px; padding:6px 10px; font:inherit; color:var(--verde); cursor:pointer}
+
+  /* Portada */
+  .portada{padding:56px 0 72px}
+  .portada .contenedor{display:grid; grid-template-columns:1.05fr 1fr; gap:40px; align-items:center}
+  .etiqueta{display:inline-block; font-size:.8rem; letter-spacing:.12em; text-transform:uppercase; font-weight:700; color:var(--teja); margin-bottom:14px}
+  .portada h1{font-size:clamp(2.4rem, 5.6vw, 4rem)}
+  .portada h1 em{font-style:normal; color:var(--teja)}
+  .portada .bajada{font-size:1.15rem; color:var(--gris); max-width:34em}
+  .botones{display:flex; gap:12px; flex-wrap:wrap; margin-top:26px}
+  .btn{display:inline-flex; align-items:center; gap:8px; padding:13px 22px; border-radius:999px; font-weight:700; text-decoration:none; border:2px solid var(--verde); transition:transform .15s}
+  .btn:hover{transform:translateY(-2px)}
+  .btn.lleno{background:var(--verde); color:var(--papel)}
+  .btn.borde{color:var(--verde); background:transparent}
+  .meta-portada{margin-top:28px; font-size:.9rem; color:var(--gris)}
+
+  /* Secciones */
+  section{padding:84px 0}
+  .num{font-family:var(--serif); font-size:.95rem; color:var(--teja); font-weight:700; letter-spacing:.06em; margin-bottom:8px; display:block}
+  .intro-seccion{max-width:44em; margin-bottom:40px}
+  .intro-seccion p{color:var(--gris); font-size:1.08rem}
+  .fondo-menta{background:var(--menta)}
+  .fondo-verde{background:var(--verde); color:var(--menta)}
+  .fondo-verde h2,.fondo-verde h3{color:var(--papel)}
+
+  /* Introducción */
+  .introduccion .contenedor{display:grid; grid-template-columns:1fr 2fr; gap:48px}
+  .pregunta{font-family:var(--serif); font-size:1.6rem; line-height:1.3; color:var(--verde); border-left:5px solid var(--ocre); padding-left:20px}
+  .cifras{display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-top:36px}
+  .cifra{background:var(--papel); border-radius:var(--radio); padding:20px; border:1px solid rgba(15,61,62,.1)}
+  .cifra b{display:block; font-family:var(--serif); font-size:2.2rem; color:var(--teja); line-height:1}
+  .cifra small{display:block; color:var(--gris); margin-top:8px; font-size:.88rem; line-height:1.4}
+
+  /* Explora */
+  .selector{display:grid; grid-template-columns:repeat(3,1fr); gap:20px}
+  .tarjeta-tema{all:unset; cursor:pointer; background:var(--papel); border-radius:var(--radio); overflow:hidden; border:3px solid transparent; transition:transform .2s, border-color .2s; display:flex; flex-direction:column}
+  .tarjeta-tema:hover{transform:translateY(-4px)}
+  .tarjeta-tema:focus-visible{outline:3px solid var(--teja); outline-offset:3px}
+  .tarjeta-tema[aria-selected="true"]{border-color:var(--teja)}
+  .tarjeta-tema img{aspect-ratio:10/7; object-fit:cover; width:100%}
+  .tarjeta-tema .pie{padding:16px 20px 20px}
+  .tarjeta-tema .pie small{color:var(--teja); font-weight:700; letter-spacing:.08em; font-size:.75rem}
+  .tarjeta-tema .pie strong{display:block; font-family:var(--serif); color:var(--verde); font-size:1.25rem; margin-top:4px}
+  .panel{background:var(--papel); border-radius:var(--radio); padding:36px; margin-top:24px; display:grid; grid-template-columns:1.4fr 1fr; gap:36px; animation:aparecer .35s ease}
+  .panel[hidden]{display:none}
+  @keyframes aparecer{from{opacity:0; transform:translateY(8px)} to{opacity:1; transform:none}}
+  .panel h3{font-size:1.6rem}
+  .caja{border-radius:14px; padding:18px 20px; margin-bottom:14px}
+  .caja h4{margin:0 0 6px; font-size:.78rem; letter-spacing:.1em; text-transform:uppercase}
+  .caja p{margin:0}
+  .caja.aplicacion{background:#FBEFD9}
+  .caja.aplicacion h4{color:#9A6A07}
+  .caja.fuente{background:var(--menta)}
+  .caja.fuente h4{color:var(--verde-2)}
+  .lista-puntos{padding-left:1.1em; margin:0 0 1em}
+  .lista-puntos li{margin-bottom:.4em}
+  .nota{font-size:.85rem; color:var(--gris)}
+
+  /* Estudios */
+  .estudios{display:grid; grid-template-columns:repeat(2,1fr); gap:22px}
+  .estudio{background:var(--papel); border-radius:var(--radio); padding:28px; border-top:6px solid var(--ocre)}
+  .estudio:nth-child(2){border-top-color:var(--teja)}
+  .estudio:nth-child(3){border-top-color:var(--verde-2)}
+  .estudio:nth-child(4){border-top-color:var(--sol)}
+  .estudio .autor{font-weight:700; color:var(--teja); font-size:.9rem}
+  .estudio dl{margin:14px 0 0}
+  .estudio dt{font-weight:700; font-size:.82rem; letter-spacing:.06em; text-transform:uppercase; color:var(--verde)}
+  .estudio dd{margin:2px 0 12px; color:var(--tinta)}
+
+  /* Conclusiones */
+  .conclusiones{display:grid; grid-template-columns:repeat(auto-fit, minmax(200px,1fr)); gap:18px; counter-reset:c}
+  .conclusion{background:rgba(255,255,255,.06); border:1px solid rgba(231,239,233,.2); border-radius:var(--radio); padding:24px}
+  .conclusion::before{counter-increment:c; content:"0" counter(c); font-family:var(--serif); font-size:2rem; color:var(--sol); display:block; margin-bottom:10px}
+  .conclusion h3{font-size:1.1rem}
+  .conclusion p{font-size:.95rem; color:#CFE0D9; margin:0}
+  .cierre{margin-top:40px; font-family:var(--serif); font-size:clamp(1.3rem, 2.6vw, 1.75rem); line-height:1.4; color:var(--papel); max-width:40em; border-left:5px solid var(--sol); padding-left:22px}
+
+  /* Biblioteca */
+  .libro{display:grid; grid-template-columns:auto 1fr; gap:36px; align-items:center; background:var(--papel); border-radius:var(--radio); padding:36px}
+  .portadilla{width:190px; aspect-ratio:3/4; background:var(--verde); border-radius:8px 14px 14px 8px; padding:22px 18px; color:var(--papel); display:flex; flex-direction:column; justify-content:space-between; box-shadow:10px 10px 0 var(--ocre)}
+  .portadilla b{font-family:var(--serif); font-size:1.05rem; line-height:1.25}
+  .portadilla small{font-size:.75rem; opacity:.8}
+  .referencias{margin-top:48px}
+  .referencias ol{padding-left:1.2em}
+  .referencias li{margin-bottom:14px; padding-left:2.2em; text-indent:-2.2em; list-style:none}
+  .referencias a{word-break:break-all}
+
+  /* Equipo */
+  .equipo .contenedor > .rejilla{display:grid; grid-template-columns:1fr 1fr; gap:40px; align-items:center}
+  .equipo img{border-radius:var(--radio)}
+  .persona{display:flex; gap:16px; align-items:center; background:var(--papel); border-radius:var(--radio); padding:18px 20px; margin-bottom:14px}
+  .avatar{flex:none; width:58px; height:58px; border-radius:50%; display:grid; place-items:center; font-family:var(--serif); font-weight:700; font-size:1.2rem; color:var(--papel); background:var(--teja)}
+  .avatar.v{background:var(--verde-2)}
+  .persona strong{display:block; color:var(--verde)}
+  .persona span{color:var(--gris); font-size:.92rem}
+  .detras{margin-top:56px}
+  .detras .texto{max-width:46em}
+  .foda{display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:24px}
+  .cuadrante{border-radius:var(--radio); padding:22px 24px}
+  .cuadrante h4{margin:0 0 8px; font-family:var(--serif); font-size:1.15rem; display:flex; align-items:center; gap:10px}
+  .cuadrante h4 span{width:34px; height:34px; border-radius:50%; display:grid; place-items:center; font-family:var(--sans); font-size:.95rem; color:var(--papel)}
+  .cuadrante ul{margin:0; padding-left:1.1em}
+  .cuadrante li{margin-bottom:.35em}
+  .f{background:#DCEBE3} .f h4{color:var(--verde)} .f h4 span{background:var(--verde)}
+  .o{background:#FBEFD9} .o h4{color:#8A5E05} .o h4 span{background:var(--ocre)}
+  .d{background:#F6E1DA} .d h4{color:#9C3A26} .d h4 span{background:var(--teja)}
+  .a{background:#E9E6F0} .a h4{color:#4A3E6B} .a h4 span{background:#6B5B95}
+
+  /* Pie */
+  footer{background:var(--tinta); color:#B9C6C4; padding:48px 0 36px; font-size:.9rem}
+  footer .contenedor{display:grid; grid-template-columns:2fr 1fr; gap:32px}
+  footer strong{color:var(--papel)}
+  footer a{color:var(--sol)}
+  .arriba{display:inline-block; margin-top:8px}
+
+  /* Responsive */
+  @media (max-width: 900px){
+    .menu{display:none; position:absolute; top:68px; left:0; right:0; background:var(--crema); flex-direction:column; padding:18px 4vw; gap:14px; border-bottom:1px solid rgba(15,61,62,.1)}
+    .menu.abierto{display:flex}
+    .boton-menu{display:block}
+    .portada .contenedor,.introduccion .contenedor,.panel,.equipo .contenedor > .rejilla,.libro,footer .contenedor{grid-template-columns:minmax(0,1fr)}
+    .portada img{width:100%; max-width:520px; margin-inline:auto}
+    .cifras{grid-template-columns:repeat(2,1fr)}
+    .selector,.estudios{grid-template-columns:1fr}
+    .tarjeta-tema{flex-direction:row; align-items:center}
+    .tarjeta-tema img{width:140px; aspect-ratio:1; flex:none}
+    .portadilla{margin-inline:auto}
+  }
+  @media (max-width: 560px){
+    body{font-size:16px}
+    section{padding:64px 0}
+    .foda{grid-template-columns:1fr}
+    .panel,.libro{padding:24px}
+    .tarjeta-tema img{width:104px}
+  }
+  @media (prefers-reduced-motion: reduce){
+    html{scroll-behavior:auto}
+    *{animation:none!important; transition:none!important}
+  }
+</style>
+</head>
+<body>
+<a class="saltar" href="#contenido">Saltar al contenido</a>
+
+<header class="barra">
+  <div class="contenedor">
+    <a class="logo" href="#inicio"><span class="punto" aria-hidden="true"></span>&nbsp;Crédito que incluye</a>
+    <button class="boton-menu" aria-expanded="false" aria-controls="menu">Menú</button>
+    <ul class="menu" id="menu">
+      <li><a href="#temas">Los tres temas</a></li>
+      <li><a href="#estudios">Estudios y autores</a></li>
+      <li><a href="#conclusiones">Lo que nos llevamos</a></li>
+      <li><a href="#biblioteca">Biblioteca</a></li>
+      <li><a href="#equipo">Equipo</a></li>
+    </ul>
+  </div>
+</header>
+
+<main id="contenido">
+
+<!-- PORTADA -->
+<section class="portada" id="inicio" style="padding-top:56px">
+  <div class="contenedor">
+    <div>
+      <span class="etiqueta">Comunicación y Redacción Científica · 2026-2</span>
+      <h1>Aperturar una cuenta bancaria es el comienzo. <em>Crecer con crédito</em> va más allá.</h1>
+      <p class="bajada">La inclusión financiera y el acceso al crédito de las mipymes en el Perú: qué significa estar incluido, qué servicios cuentan y qué barreras siguen frenando a los pequeños negocios.</p>
+      <div class="botones">
+        <a class="btn lleno" href="#temas">Explora los tres temas →</a>
+        <a class="btn borde" href="docs/trabajo-inclusion-financiera.pdf" download>Descargar PDF</a>
+      </div>
+      <p class="meta-portada">Felimon López García · Carrera de Derecho · Docente: Carmen Rivera Mendoza</p>
+    </div>
+    <img src="img/portada.svg" alt="Una emprendedora frente a su pequeño negocio, con monedas, una tarjeta y una flecha de crecimiento" width="800" height="640">
+  </div>
+</section>
+
+<!-- INTRODUCCIÓN -->
+<section class="introduccion fondo-menta" id="introduccion">
+  <div class="contenedor">
+    <div>
+      <span class="num">Introducción</span>
+      <p class="pregunta">¿Por qué a una bodega, un taller o una pequeña empresa familiar le cuesta tanto conseguir un préstamo formal?</p>
+    </div>
+    <div>
+      <p>En el Perú, miles de micro, pequeñas y medianas empresas (mipymes) sostienen su actividad sin un vínculo pleno con el sistema financiero formal. Muchas operan en la informalidad, no tienen historial crediticio o no llevan registros contables suficientes, y cuando se acercan a un banco, una caja o una cooperativa encuentran tasas altas y garantías difíciles de cumplir.</p>
+      <p>Sin embargo, la inclusión financiera no se reduce a abrir una cuenta. Implica contar con servicios adecuados, asequibles y seguros que respondan a las necesidades reales de quienes los usan. Por eso, este trabajo analiza la inclusión financiera y su relación con el acceso al crédito de las mipymes peruanas.</p>
+      <p>Primero, se presentan los principios que la sustentan; luego, sus dimensiones y los productos que la conforman; y, finalmente, las dificultades que todavía enfrenta en el Perú.</p>
+      <div class="cifras">
+        <div class="cifra"><b>3</b><small>dimensiones: acceso, uso y calidad</small></div>
+        <div class="cifra"><b>153</b><small>economías analizadas por Sharma y Changkakati (2022)</small></div>
+        <div class="cifra"><b>4</b><small>tipos de servicio: ahorro, crédito, pagos y seguros</small></div>
+        <div class="cifra"><b>5</b><small>tipos de entidades en el sistema financiero peruano</small></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 01 EXPLORA -->
+<section id="temas">
+  <div class="contenedor">
+    <div class="intro-seccion">
+      <span class="num">01 / Explora</span>
+      <h2>Los tres temas</h2>
+      <p>Elige una imagen para ver la idea central, una aplicación práctica y la fuente que la respalda. La pregunta que los une: ¿qué necesita una mipyme para pasar de tener acceso a crecer con el crédito?</p>
+    </div>
+
+    <div class="selector" role="tablist" aria-label="Temas del trabajo">
+      <button class="tarjeta-tema" role="tab" id="tab-1" aria-controls="panel-1" aria-selected="true">
+        <img src="img/tema1-principios.svg" alt="" width="600" height="420">
+        <span class="pie"><small>TEMA 1</small><strong>Principios de la inclusión financiera</strong></span>
+      </button>
+      <button class="tarjeta-tema" role="tab" id="tab-2" aria-controls="panel-2" aria-selected="false" tabindex="-1">
+        <img src="img/tema2-dimensiones.svg" alt="" width="600" height="420">
+        <span class="pie"><small>TEMA 2</small><strong>Dimensiones y usuarios</strong></span>
+      </button>
+      <button class="tarjeta-tema" role="tab" id="tab-3" aria-controls="panel-3" aria-selected="false" tabindex="-1">
+        <img src="img/tema3-dificultades.svg" alt="" width="600" height="420">
+        <span class="pie"><small>TEMA 3</small><strong>Dificultades en el Perú</strong></span>
+      </button>
+    </div>
+
+    <div class="panel" role="tabpanel" id="panel-1" aria-labelledby="tab-1">
+      <div>
+        <h3>Estar incluido no es solo tener una cuenta</h3>
+        <p>La inclusión financiera facilita el acceso y el uso de productos y servicios financieros formales, y es clave para el desarrollo económico y social de las mipymes. Pero no basta con abrir una cuenta: los servicios deben ser adecuados, asequibles y seguros.</p>
+        <ul class="lista-puntos">
+          <li><strong>Acceso:</strong> poder llegar a los productos financieros.</li>
+          <li><strong>Uso:</strong> utilizarlos de forma real y frecuente.</li>
+          <li><strong>Calidad:</strong> que respondan a las necesidades del usuario.</li>
+        </ul>
+        <p>Fortalecer estas tres dimensiones favorece el crecimiento económico, la igualdad de oportunidades y la reducción de la desigualdad de ingresos.</p>
+      </div>
+      <div>
+        <div class="caja aplicacion"><h4>Aplicación práctica</h4><p>Antes de pedir un préstamo, una mipyme puede comparar no solo si el crédito está disponible, sino su costo total, sus condiciones y la seguridad de la entidad.</p></div>
+        <div class="caja fuente"><h4>Fuente</h4><p>Sharma y Changkakati (2022), estudio en 153 economías.</p></div>
+      </div>
+    </div>
+
+    <div class="panel" role="tabpanel" id="panel-2" aria-labelledby="tab-2" hidden>
+      <div>
+        <h3>Un abanico de servicios para personas y empresas</h3>
+        <p>La inclusión financiera comprende la posibilidad de usar diversos productos y servicios que contribuyen al bienestar económico y a las actividades productivas:</p>
+        <ul class="lista-puntos">
+          <li><strong>Ahorro</strong> para proteger lo que el negocio gana.</li>
+          <li><strong>Financiamiento</strong> para invertir y crecer.</li>
+          <li><strong>Pagos</strong> para cobrar y pagar de forma segura.</li>
+          <li><strong>Seguros</strong> para enfrentar imprevistos.</li>
+        </ul>
+        <p>Sus usuarios son tanto personas naturales como empresas. En particular, las mipymes requieren soluciones accesibles y adaptadas a sus características, porque muchas tienen límites para acceder al financiamiento formal.</p>
+      </div>
+      <div>
+        <div class="caja aplicacion"><h4>Aplicación práctica</h4><p>Cobrar con pagos digitales y separar una cuenta del negocio deja un registro de ventas que más adelante puede servir como respaldo al solicitar un crédito.</p></div>
+        <div class="caja fuente"><h4>Fuente</h4><p>Demirgüç-Kunt, Klapper, Singer y Ansar (2022), <em>The Global Findex Database 2021</em>, Banco Mundial.</p></div>
+      </div>
+    </div>
+
+    <div class="panel" role="tabpanel" id="panel-3" aria-labelledby="tab-3" hidden>
+      <div>
+        <h3>Las barreras que separan al negocio del crédito</h3>
+        <p>En el Perú persisten brechas de acceso, uso y calidad de los servicios financieros, sobre todo en zonas rurales y entre las pequeñas unidades económicas. Esas brechas se asocian con:</p>
+        <ul class="lista-puntos">
+          <li>la informalidad empresarial;</li>
+          <li>la falta de historial crediticio;</li>
+          <li>los bajos niveles de educación financiera;</li>
+          <li>la información contable insuficiente.</li>
+        </ul>
+        <p>El sistema lo integran bancos, cajas municipales, cajas rurales, financieras y cooperativas de ahorro y crédito. Aun así, sus requisitos de evaluación y sus costos pueden ser barreras para las mipymes.</p>
+      </div>
+      <div>
+        <div class="caja aplicacion"><h4>Aplicación práctica</h4><p>Llevar un registro simple de ingresos y egresos, aunque sea en un cuaderno o una hoja de cálculo, ayuda a demostrar la capacidad de pago ante una entidad financiera.</p></div>
+        <div class="caja fuente"><h4>Fuentes</h4><p>Yancari, Mamani y Salgado (2022); Ministerio de la Producción (2025).</p></div>
+      </div>
+    </div>
+    <p class="nota" style="margin-top:16px">Las aplicaciones prácticas son propuestas didácticas, no resultados de investigación.</p>
+  </div>
+</section>
+
+<!-- 02 ESTUDIOS -->
+<section class="fondo-menta" id="estudios">
+  <div class="contenedor">
+    <div class="intro-seccion">
+      <span class="num">02 / Detrás de las ideas</span>
+      <h2>Estudios y autores</h2>
+      <p>Cada idea del trabajo se apoya en una fuente. Aquí se resume qué aporta cada una y hasta dónde llegan sus resultados.</p>
+    </div>
+    <div class="estudios">
+      <article class="estudio">
+        <span class="autor">Sharma y Changkakati (2022)</span>
+        <h3>Dimensiones de la inclusión financiera global</h3>
+        <dl>
+          <dt>Qué aporta</dt><dd>Organiza la inclusión financiera en acceso, uso y calidad, y la relaciona con los Objetivos de Desarrollo Sostenible a partir de datos de 153 economías.</dd>
+          <dt>Su límite</dt><dd>Es una mirada global y comparada entre países; no se centra en las mipymes peruanas.</dd>
+        </dl>
+      </article>
+      <article class="estudio">
+        <span class="autor">Demirgüç-Kunt et al. (2022)</span>
+        <h3>The Global Findex Database 2021</h3>
+        <dl>
+          <dt>Qué aporta</dt><dd>Muestra que la inclusión va más allá de la cuenta e incluye ahorro, crédito, pagos digitales y seguros, con datos posteriores a la pandemia de COVID-19.</dd>
+          <dt>Su límite</dt><dd>Sus encuestas se dirigen sobre todo a personas adultas, por lo que dice menos sobre las empresas.</dd>
+        </dl>
+      </article>
+      <article class="estudio">
+        <span class="autor">Yancari, Mamani y Salgado (2022)</span>
+        <h3>Tamaño de empresa y acceso al crédito en el Perú</h3>
+        <dl>
+          <dt>Qué aporta</dt><dd>Aterriza el tema en el contexto peruano y relaciona el tamaño de la empresa con sus posibilidades de obtener crédito en el sistema financiero.</dd>
+          <dt>Su límite</dt><dd>El tamaño es un factor entre varios; el trabajo lo complementa con la informalidad y la cultura financiera.</dd>
+        </dl>
+      </article>
+      <article class="estudio">
+        <span class="autor">Ministerio de la Producción (2025)</span>
+        <h3>Avances y desafíos en pagos y financiamiento empresarial</h3>
+        <dl>
+          <dt>Qué aporta</dt><dd>Ofrece una visión oficial y reciente del ecosistema de pagos y financiamiento para las empresas durante 2024.</dd>
+          <dt>Su límite</dt><dd>Es una nota institucional del Gobierno, no un estudio académico revisado por pares.</dd>
+        </dl>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- 03 CONCLUSIONES -->
+<section class="fondo-verde" id="conclusiones">
+  <div class="contenedor">
+    <div class="intro-seccion">
+      <span class="num" style="color:var(--sol)">03 / Lo que nos llevamos</span>
+      <h2>Cinco ideas para cerrar</h2>
+    </div>
+    <div class="conclusiones">
+      <div class="conclusion"><h3>Tasas y garantías</h3><p>Las tasas altas y las garantías onerosas son los factores que más limitan la inclusión financiera de las mipymes.</p></div>
+      <div class="conclusion"><h3>Tamaño y cultura financiera</h3><p>El tamaño de la empresa y la cultura financiera de quien la conduce influyen en obtener productos en buenas condiciones.</p></div>
+      <div class="conclusion"><h3>Informalidad</h3><p>Si un negocio no formaliza sus ingresos y egresos, le cuesta demostrar que puede cumplir sus compromisos financieros.</p></div>
+      <div class="conclusion"><h3>Política tributaria</h3><p>Las exoneraciones de impuestos por sector económico facilitan la formalidad y, con ella, la inclusión financiera.</p></div>
+      <div class="conclusion"><h3>Rol del Estado</h3><p>Las políticas públicas deben enfocarse en los sectores de alta informalidad y en los factores que elevan la inclusión.</p></div>
+    </div>
+    <p class="cierre">Con cultura financiera y buenas prácticas de gestión, las mipymes pueden ganar la confianza de las entidades financieras y convertir el crédito en una oportunidad de crecimiento sostenido.</p>
+  </div>
+</section>
+
+<!-- 04 BIBLIOTECA -->
+<section id="biblioteca">
+  <div class="contenedor">
+    <div class="intro-seccion">
+      <span class="num">04 / Biblioteca</span>
+      <h2>Lee el trabajo completo</h2>
+      <p>El texto expositivo completo, con introducción, desarrollo, conclusión y referencias.</p>
+    </div>
+    <div class="libro">
+      <div class="portadilla" aria-hidden="true">
+        <small>TEXTO EXPOSITIVO</small>
+        <b>La inclusión financiera y acceso al crédito de las mipymes en el Perú</b>
+        <small>López García · 2026-2</small>
+      </div>
+      <div>
+        <h3>La inclusión financiera y acceso al crédito de las mipymes en el Perú</h3>
+        <p>Felimon López García. Carrera de Derecho, curso de Comunicación y Redacción Científica. Lima, Perú, 2026-2.</p>
+        <div class="botones">
+          <a class="btn lleno" href="docs/trabajo-inclusion-financiera.pdf" target="_blank" rel="noopener">Leer en línea</a>
+          <a class="btn borde" href="docs/trabajo-inclusion-financiera.pdf" download>Descargar PDF</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="referencias" id="referencias">
+      <span class="num">Para profundizar</span>
+      <h3>Referencias (APA 7)</h3>
+      <ol>
+        <li>Demirgüç-Kunt, A., Klapper, L., Singer, D., &amp; Ansar, S. (2022). <em>The Global Findex Database 2021: Financial inclusion, digital payments, and resilience in the age of COVID-19</em>. World Bank. <a href="https://doi.org/10.1596/978-1-4648-1897-4" target="_blank" rel="noopener">https://doi.org/10.1596/978-1-4648-1897-4</a></li>
+        <li>Ministerio de la Producción. (2025, 20 de febrero). <em>Ministerio de la Producción presenta avances y desafíos en el ecosistema de pagos y financiamiento empresarial para 2024</em>. Gobierno del Perú.</li>
+        <li>Sharma, U., &amp; Changkakati, B. (2022). Dimensions of global financial inclusion and their impact on the achievement of the United Nations Development Goals. <em>Borsa Istanbul Review, 22</em>(6), 1238–1250. <a href="https://doi.org/10.1016/j.bir.2022.08.010" target="_blank" rel="noopener">https://doi.org/10.1016/j.bir.2022.08.010</a></li>
+        <li>Yancari, J., Mamani, Á., &amp; Salgado, L. (2022). Tamaño de empresa y acceso al crédito a través del sistema financiero en Perú. <em>Quipukamayoc, 30</em>(62). <a href="https://doi.org/10.15381/quipu.v30i62.22866" target="_blank" rel="noopener">https://doi.org/10.15381/quipu.v30i62.22866</a></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- 05 EQUIPO -->
+<section class="equipo fondo-menta" id="equipo">
+  <div class="contenedor">
+    <div class="rejilla">
+      <div>
+        <span class="num">05 / Nuestro equipo</span>
+        <h2>Quién está detrás</h2>
+        <p style="color:var(--gris)">Este trabajo nace desde la mirada del Derecho: entender las reglas, instituciones y políticas que permiten, o impiden, que un pequeño negocio acceda al sistema financiero.</p>
+        <div class="persona"><div class="avatar" aria-hidden="true">FL</div><div><strong>Felimon López García</strong><span>Autor · Carrera de Derecho</span></div></div>
+      </div>
+      <img src="img/equipo.svg" alt="Escritorio de estudio con una balanza de la justicia, libros de Derecho y una laptop con un gráfico" width="600" height="420">
+    </div>
+
+    <div class="detras">
+      <span class="num">Detrás del proyecto</span>
+      <h3>Cómo se construyó este trabajo</h3>
+      <div class="texto">
+        <p>El proceso empezó con la elección de un tema cercano a la realidad peruana: por qué tantas mipymes siguen fuera del crédito formal. Luego se buscaron fuentes académicas e institucionales recientes, se organizó el texto en tres ideas (principios, dimensiones y dificultades) y se redactó la conclusión a partir de ellas.</p>
+        <p>La retroalimentación de la docente ayudó a ajustar la estructura y el uso de citas en formato APA. El mayor reto fue traducir conceptos financieros a un lenguaje claro y revisar el documento completo dentro de los plazos del ciclo.</p>
+      </div>
+
+      <h3 style="margin-top:32px">Análisis FODA del trabajo</h3>
+      <div class="foda">
+        <div class="cuadrante f"><h4><span>F</span>Fortalezas</h4><ul><li>Conocimiento de los principios de inclusión financiera.</li><li>Capacidad para identificar las principales barreras que limitan el acceso al crédito de las mipymes peruanas.</li><li>Comprensión de la relación entre inclusión financiera, ahorro, ingresos y acumulación de activos.</li><li>Capacidad de análisis de la realidad económica y empresarial del Perú.</li></ul></div>
+        <div class="cuadrante o"><h4><span>O</span>Oportunidades</h4><ul><li>Acceso a bibliotecas virtuales y bases de datos científicas como Scopus, SciELO, Google Académico y repositorios universitarios.</li><li>Cursos gratuitos y capacitaciones sobre metodología de investigación y redacción científica.</li><li>Orientación y asesoramiento docente para mejorar la calidad del trabajo académico.</li><li>Seminarios y espacios universitarios que fortalecen las competencias investigativas.</li></ul></div>
+        <div class="cuadrante d"><h4><span>D</span>Debilidades</h4><ul><li>Limitada experiencia del equipo en investigación científica y en la elaboración de artículos académicos.</li><li>Escasa profundización en el análisis estadístico de la inclusión financiera y el acceso al crédito.</li><li>Limitada incorporación de estudios de campo.</li><li>Necesidad de mejorar la articulación entre las dimensiones teóricas y las propuestas de solución.</li></ul></div>
+        <div class="cuadrante a"><h4><span>A</span>Amenazas</h4><ul><li>Sobrecarga de actividades académicas y laborales que puede afectar el tiempo y la calidad de la investigación.</li><li>Dificultades de acceso a artículos científicos que requieren suscripción o pago.</li><li>Cambios frecuentes en los criterios y exigencias académicas para la presentación de trabajos.</li><li>Problemas de conectividad y limitaciones tecnológicas.</li></ul></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="contenedor">
+    <div>
+      <p><strong>Crédito que incluye</strong> · Comunicación y Redacción Científica · Carrera de Derecho · Lima, 2026-2.</p>
+      <p>Las ilustraciones son originales y fueron creadas para este sitio; no representan a personas, negocios ni entidades financieras reales. Las aplicaciones prácticas son propuestas didácticas, no resultados de investigación.</p>
+    </div>
+    <div>
+      <p><a href="#referencias">Referencias</a><br><a href="docs/trabajo-inclusion-financiera.pdf" download>Descargar el trabajo (PDF)</a><br><a class="arriba" href="#inicio">↑ Volver al inicio</a></p>
+    </div>
+  </div>
+</footer>
+
+<script>
+  // Menú móvil
+  const botonMenu = document.querySelector('.boton-menu');
+  const menu = document.getElementById('menu');
+  botonMenu.addEventListener('click', () => {
+    const abierto = menu.classList.toggle('abierto');
+    botonMenu.setAttribute('aria-expanded', abierto);
+  });
+  menu.querySelectorAll('a').forEach(a => a.addEventListener('click', () => {
+    menu.classList.remove('abierto');
+    botonMenu.setAttribute('aria-expanded', 'false');
+  }));
+
+  // Pestañas de los temas
+  const tabs = [...document.querySelectorAll('[role="tab"]')];
+  function activar(tab, enfocar){
+    tabs.forEach(t => {
+      const sel = t === tab;
+      t.setAttribute('aria-selected', sel);
+      t.tabIndex = sel ? 0 : -1;
+      document.getElementById(t.getAttribute('aria-controls')).hidden = !sel;
+    });
+    if (enfocar) tab.focus();
+  }
+  tabs.forEach((tab, i) => {
+    tab.addEventListener('click', () => activar(tab));
+    tab.addEventListener('keydown', e => {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); activar(tabs[(i + 1) % tabs.length], true); }
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); activar(tabs[(i - 1 + tabs.length) % tabs.length], true); }
+    });
+  });
+</script>
+</body>
+</html>

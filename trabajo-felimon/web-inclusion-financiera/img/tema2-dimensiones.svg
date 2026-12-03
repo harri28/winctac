@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 420" role="img" aria-labelledby="t">
+  <title id="t">Cuatro servicios financieros alrededor de una mipyme: ahorro, financiamiento, pagos y seguros</title>
+  <rect width="600" height="420" fill="#FBEFD9"/>
+  <!-- conectores -->
+  <g stroke="#0F3D3E" stroke-width="4" stroke-dasharray="8 8" opacity=".5">
+    <line x1="300" y1="210" x2="140" y2="110"/><line x1="300" y1="210" x2="460" y2="110"/>
+    <line x1="300" y1="210" x2="140" y2="315"/><line x1="300" y1="210" x2="460" y2="315"/>
+  </g>
+  <!-- centro: tienda -->
+  <circle cx="300" cy="210" r="70" fill="#0F3D3E"/>
+  <rect x="262" y="196" width="76" height="52" rx="3" fill="#FFFDF7"/>
+  <path d="M254 196 h92 l-8 -22 h-76z" fill="#E0A526"/>
+  <rect x="290" y="218" width="20" height="30" fill="#C8553D"/>
+  <text x="300" y="268" text-anchor="middle" font-family="Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFDF7">MIPYME</text>
+  <!-- ahorro -->
+  <g transform="translate(140 110)">
+    <circle r="62" fill="#FFFDF7" stroke="#0F3D3E" stroke-width="5"/>
+    <ellipse cx="0" cy="-2" rx="32" ry="24" fill="#C8553D"/>
+    <circle cx="24" cy="-8" r="3" fill="#0F3D3E"/>
+    <rect x="-8" y="-28" width="16" height="5" rx="2" fill="#0F3D3E"/>
+    <rect x="-20" y="18" width="8" height="12" fill="#C8553D"/><rect x="10" y="18" width="8" height="12" fill="#C8553D"/>
+    <circle cx="0" cy="-44" r="9" fill="#F2C14E" stroke="#0F3D3E" stroke-width="3"/>
+    <text y="88" text-anchor="middle" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#0F3D3E">AHORRO</text>
+  </g>
+  <!-- financiamiento -->
+  <g transform="translate(460 110)">
+    <circle r="62" fill="#FFFDF7" stroke="#0F3D3E" stroke-width="5"/>
+    <rect x="-30" y="-20" width="60" height="40" rx="5" fill="#E0A526" stroke="#0F3D3E" stroke-width="3"/>
+    <circle cx="0" cy="0" r="11" fill="#FFFDF7" stroke="#0F3D3E" stroke-width="3"/>
+    <polyline points="-20,-32 0,-46 20,-32" fill="none" stroke="#C8553D" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text y="88" text-anchor="middle" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#0F3D3E">CRÉDITO</text>
+  </g>
+  <!-- pagos -->
+  <g transform="translate(140 315)">
+    <circle r="62" fill="#FFFDF7" stroke="#0F3D3E" stroke-width="5"/>
+    <rect x="-20" y="-36" width="40" height="70" rx="7" fill="#0F3D3E"/>
+    <rect x="-14" y="-28" width="28" height="48" rx="2" fill="#E7EFE9"/>
+    <path d="M-6 -6 l5 6 l9 -12" fill="none" stroke="#C8553D" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <text y="88" text-anchor="middle" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#0F3D3E">PAGOS</text>
+  </g>
+  <!-- seguros -->
+  <g transform="translate(460 315)">
+    <circle r="62" fill="#FFFDF7" stroke="#0F3D3E" stroke-width="5"/>
+    <path d="M0 -36 l30 12 v16 q0 28 -30 42 q-30 -14 -30 -42 v-16z" fill="#0F3D3E"/>
+    <path d="M-11 0 l8 9 l15 -18" fill="none" stroke="#F2C14E" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text y="88" text-anchor="middle" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#0F3D3E">SEGUROS</text>
+  </g>
+</svg>

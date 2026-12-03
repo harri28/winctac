@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 420" role="img" aria-labelledby="t">
+  <title id="t">Escritorio de estudio con una balanza de la justicia, libros y una laptop con un gráfico</title>
+  <rect width="600" height="420" fill="#E7EFE9"/>
+  <circle cx="110" cy="90" r="56" fill="#F2C14E" opacity=".35"/>
+  <rect x="40" y="318" width="520" height="22" rx="4" fill="#0F3D3E"/>
+  <rect x="70" y="340" width="16" height="60" fill="#0F3D3E"/><rect x="514" y="340" width="16" height="60" fill="#0F3D3E"/>
+  <!-- libros -->
+  <rect x="70" y="288" width="140" height="30" rx="3" fill="#C8553D" stroke="#0F3D3E" stroke-width="4"/>
+  <rect x="80" y="258" width="124" height="30" rx="3" fill="#E0A526" stroke="#0F3D3E" stroke-width="4"/>
+  <rect x="74" y="228" width="132" height="30" rx="3" fill="#FFFDF7" stroke="#0F3D3E" stroke-width="4"/>
+  <text x="140" y="249" text-anchor="middle" font-family="Georgia, serif" font-size="14" font-weight="700" fill="#0F3D3E">DERECHO</text>
+  <!-- balanza -->
+  <g stroke="#0F3D3E" stroke-width="5" fill="none" stroke-linecap="round">
+    <line x1="300" y1="318" x2="300" y2="140"/>
+    <line x1="240" y1="318" x2="360" y2="318"/>
+    <line x1="220" y1="160" x2="380" y2="160"/>
+    <line x1="220" y1="160" x2="195" y2="225"/><line x1="220" y1="160" x2="245" y2="225"/>
+    <line x1="380" y1="160" x2="355" y2="225"/><line x1="380" y1="160" x2="405" y2="225"/>
+  </g>
+  <circle cx="300" cy="132" r="12" fill="#E0A526" stroke="#0F3D3E" stroke-width="4"/>
+  <path d="M185 225 h70 a35 18 0 0 1 -70 0z" fill="#E0A526" stroke="#0F3D3E" stroke-width="4"/>
+  <path d="M345 225 h70 a35 18 0 0 1 -70 0z" fill="#E0A526" stroke="#0F3D3E" stroke-width="4"/>
+  <text x="220" y="218" text-anchor="middle" font-family="Georgia, serif" font-size="18" font-weight="700" fill="#0F3D3E">§</text>
+  <text x="380" y="218" text-anchor="middle" font-family="Georgia, serif" font-size="17" font-weight="700" fill="#0F3D3E">S/</text>
+  <!-- laptop -->
+  <rect x="402" y="232" width="128" height="80" rx="6" fill="#0F3D3E"/>
+  <rect x="412" y="242" width="108" height="60" fill="#FFFDF7"/>
+  <polyline points="420,290 446,272 470,280 510,252" fill="none" stroke="#C8553D" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M388 312 h156 l-8 6 h-140z" fill="#0F3D3E"/>
+</svg>
