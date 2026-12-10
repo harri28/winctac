@@ -337,6 +337,7 @@ function toggleVerToken(btn) {
         <thead>
             <tr>
                 <th style="width:60px">Imagen</th>
+                <th style="width:100px">ID</th>
                 <th>Producto</th>
                 <th>Categoría</th>
                 <th>Precio</th>
@@ -362,9 +363,12 @@ function toggleVerToken(btn) {
                 </div>
             </td>
 
+            <td style="font-family:monospace;font-size:.82rem;color:var(--text-muted)">
+                <?= htmlspecialchars($p['codigo'] ?? '—') ?>
+            </td>
+
             <td>
                 <div style="font-weight:600;font-size:.9rem"><?= htmlspecialchars($p['nombre']) ?></div>
-                <div style="font-size:.75rem;color:var(--text-muted);font-family:monospace"><?= htmlspecialchars($p['codigo'] ?? '') ?></div>
             </td>
 
             <td>
