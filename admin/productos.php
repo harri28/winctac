@@ -25,12 +25,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $accionApi === 'revocar_token') {
     header('Location: ' . BASE_URL . '/admin/productos.php?tab=api'); exit;
 }
 
-// Token actual (vacío = API apagada). Solo se consulta cuando estamos en esa pestaña.
+// Guardar la config de polling saliente (sync desde API externa del ERP).
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $accionApi === 'guardar_sync_config') {
+    $url       = trim($_POST['sync_url'] ?? '');
+    $token     = trim($_POST['sync_token'] ?? '');
+    $almacen   = trim(mb_substr($_POST['sync_almacen'] ?? '', 0, 50));
+    $intervalo = max(5, min(1440, intval($_POST['sync_intervalo'] ?? 60))); // 5 min a 24 h
+    $activo    = isset($_POST['sync_activo']) ? 't' : 'f';
+
+    // Validar URL si está activado (si está desactivado permitimos guardar vacío)
+    if ($activo === 't' && $url !== '' && !filter_var($url, FILTER_VALIDATE_URL)) {
+        setFlashToast('La URL del ERP no es válida.', 'error');
+    } elseif ($activo === 't' && $url === '') {
+        setFlashToast('Para activar la sincronización hay que configurar la URL.', 'error');
+    } else {
+        $pdo->prepare('UPDATE config SET erp_sync_url=?, erp_sync_token=?, erp_sync_almacen=?, erp_sync_intervalo_min=?, erp_sync_activo=?, updated_at=NOW() WHERE id=?')
+            ->execute([$url, $token, $almacen, $intervalo, $activo, TIENDA_ID]);
+        setFlashToast('Configuración de sincronización guardada.', 'success');
+    }
+    header('Location: ' . BASE_URL . '/admin/productos.php?tab=api'); exit;
+}
+
+// Token actual (vacío = API apagada) y config de sync. Solo se consulta cuando estamos en esa pestaña.
 $apiToken = '';
+$syncCfg  = ['erp_sync_url'=>'', 'erp_sync_token'=>'', 'erp_sync_almacen'=>'', 'erp_sync_intervalo_min'=>60, 'erp_sync_activo'=>false, 'erp_sync_ultimo_at'=>null, 'erp_sync_ultimo_resultado'=>''];
 if ($tab === 'api') {
-    $t = $pdo->prepare('SELECT erp_api_token FROM config WHERE id = ?');
+    $t = $pdo->prepare('SELECT erp_api_token, erp_sync_url, erp_sync_token, erp_sync_almacen, erp_sync_intervalo_min, erp_sync_activo, erp_sync_ultimo_at, erp_sync_ultimo_resultado FROM config WHERE id = ?');
     $t->execute([TIENDA_ID]);
-    $apiToken = (string) $t->fetchColumn();
+    $row = $t->fetch() ?: [];
+    $apiToken = (string) ($row['erp_api_token'] ?? '');
+    foreach ($syncCfg as $k => $_) if (isset($row[$k])) $syncCfg[$k] = $row[$k];
 }
 
 // ── Filtros (server-side: con miles de productos no se puede cargar todo y filtrar en JS) ──
@@ -188,6 +212,80 @@ function paginaUrl(int $n, string $buscar, string $cat, string $estado): string 
         <?php endif; ?>
     </div>
 </div>
+
+<!-- Card 2: Sincronización SALIENTE (tu tienda consulta a la API del ERP cada N min) -->
+<div class="card" style="max-width:720px;margin-top:20px">
+    <div class="card-title"><i class="fas fa-arrows-rotate"></i> Sincronización automática desde el ERP</div>
+    <p style="color:var(--text-muted);font-size:.85rem;margin-bottom:16px">
+        Tu tienda consulta periódicamente la API del ERP para actualizar stock y precios de los productos cuyo código coincide.
+        El cron del servidor dispara la sincronización; este formulario define cada cuánto y con qué credenciales.
+    </p>
+
+    <form method="POST">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrfToken()) ?>">
+        <input type="hidden" name="accion_api" value="guardar_sync_config">
+
+        <div class="form-group">
+            <label class="form-label">URL del endpoint del ERP</label>
+            <input type="url" name="sync_url" class="form-control" placeholder="https://pruebas.wintacsac.com/api/prueba/articulos/listar"
+                   value="<?= htmlspecialchars($syncCfg['erp_sync_url']) ?>" style="font-family:monospace">
+            <div class="form-hint">URL base a la que el cron le va a pegar. Sin query strings dinámicos — esos los arma el script de sincronización.</div>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Bearer token</label>
+            <div style="display:flex;gap:6px">
+                <input type="password" name="sync_token" id="sync-token" class="form-control" placeholder="xxxxxxxxxxxxxxxxxxxx"
+                       value="<?= htmlspecialchars($syncCfg['erp_sync_token']) ?>" style="font-family:monospace" autocomplete="off">
+                <button type="button" class="btn btn-secondary" onclick="toggleVerCampo('sync-token', this)" style="white-space:nowrap"><i class="fas fa-eye"></i> Ver</button>
+            </div>
+            <div class="form-hint">Se enviará como <code>Authorization: Bearer &lt;token&gt;</code> en cada request.</div>
+        </div>
+
+        <div style="display:flex;gap:12px;flex-wrap:wrap">
+            <div class="form-group" style="flex:1;min-width:180px">
+                <label class="form-label">Código de almacén</label>
+                <input type="text" name="sync_almacen" class="form-control" placeholder="1007070001" maxlength="50"
+                       value="<?= htmlspecialchars($syncCfg['erp_sync_almacen']) ?>">
+                <div class="form-hint">Se envía como parámetro <code>codigoAlmacen</code>.</div>
+            </div>
+            <div class="form-group" style="width:160px">
+                <label class="form-label">Intervalo (min)</label>
+                <input type="number" name="sync_intervalo" class="form-control" min="5" max="1440" step="5"
+                       value="<?= intval($syncCfg['erp_sync_intervalo_min']) ?>">
+                <div class="form-hint">5 a 1440.</div>
+            </div>
+        </div>
+
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin:10px 0 18px 0">
+            <input type="checkbox" name="sync_activo" <?= $syncCfg['erp_sync_activo'] ? 'checked' : '' ?>>
+            <span>Activar sincronización automática</span>
+        </label>
+
+        <button type="submit" class="btn btn-primary" style="font-size:.83rem">
+            <i class="fas fa-save"></i> Guardar configuración
+        </button>
+    </form>
+
+    <!-- Estado del último run -->
+    <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border)">
+        <div style="font-size:.78rem;color:var(--text-muted);margin-bottom:4px">Último sync</div>
+        <?php if ($syncCfg['erp_sync_ultimo_at']): ?>
+        <div style="font-size:.88rem"><strong><?= htmlspecialchars($syncCfg['erp_sync_ultimo_at']) ?></strong></div>
+        <div style="font-size:.82rem;color:var(--text-muted);margin-top:2px"><?= htmlspecialchars($syncCfg['erp_sync_ultimo_resultado'] ?: '(sin detalle)') ?></div>
+        <?php else: ?>
+        <div style="font-size:.85rem;color:var(--text-muted)">Todavía no se ha ejecutado ninguna sincronización.</div>
+        <?php endif; ?>
+    </div>
+</div>
+
+<script>
+function toggleVerCampo(id, btn) {
+    const el = document.getElementById(id);
+    el.type = el.type === 'password' ? 'text' : 'password';
+    btn.innerHTML = el.type === 'text' ? '<i class="fas fa-eye-slash"></i> Ocultar' : '<i class="fas fa-eye"></i> Ver';
+}
+</script>
 
 <script>
 function copiarTexto(id, btn) {

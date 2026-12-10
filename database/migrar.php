@@ -506,6 +506,18 @@ $migraciones = [
     // Un tramo del CRM se acredita una sola vez, garantizado por la BD
     'puntos_movimientos_crm_saldo_unico' => "CREATE UNIQUE INDEX IF NOT EXISTS puntos_movimientos_crm_saldo_unico ON puntos_movimientos (crm_saldo_id) WHERE tipo = 'saldo_crm'",
     'config_fuente_compras_tienda' => "ALTER TABLE config ADD COLUMN IF NOT EXISTS fuente_compras_tienda VARCHAR(10) NOT NULL DEFAULT 'manual' CHECK (fuente_compras_tienda IN ('manual','crm'))",
+
+    // ── Sincronización automática desde API externa del ERP (outbound/polling)
+    // La tienda llama periódicamente al ERP (via cron) para traer stock/precio.
+    // Distinto del token de config.erp_api_token, que autentica el flujo
+    // INBOUND (el ERP → nuestra tienda).
+    'config_erp_sync_url'          => "ALTER TABLE config ADD COLUMN IF NOT EXISTS erp_sync_url TEXT NOT NULL DEFAULT ''",
+    'config_erp_sync_token'        => "ALTER TABLE config ADD COLUMN IF NOT EXISTS erp_sync_token TEXT NOT NULL DEFAULT ''",
+    'config_erp_sync_almacen'      => "ALTER TABLE config ADD COLUMN IF NOT EXISTS erp_sync_almacen VARCHAR(50) NOT NULL DEFAULT ''",
+    'config_erp_sync_intervalo'    => "ALTER TABLE config ADD COLUMN IF NOT EXISTS erp_sync_intervalo_min INTEGER NOT NULL DEFAULT 60",
+    'config_erp_sync_activo'       => "ALTER TABLE config ADD COLUMN IF NOT EXISTS erp_sync_activo BOOLEAN NOT NULL DEFAULT FALSE",
+    'config_erp_sync_ultimo_at'    => "ALTER TABLE config ADD COLUMN IF NOT EXISTS erp_sync_ultimo_at TIMESTAMP DEFAULT NULL",
+    'config_erp_sync_resultado'    => "ALTER TABLE config ADD COLUMN IF NOT EXISTS erp_sync_ultimo_resultado TEXT NOT NULL DEFAULT ''",
 ];
 
 foreach ($migraciones as $nombre => $sql) {
