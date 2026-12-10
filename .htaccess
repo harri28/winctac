@@ -34,6 +34,13 @@ RewriteCond %{REQUEST_METHOD} =GET
 RewriteCond %{THE_REQUEST} \.php[\s?]
 RewriteRule ^((?:cuenta/)?[a-z][a-z-]*)\.php$ %{ENV:BASE}$1 [R=301,L]
 
+# Admin: oculta .php de la URL. Excluye api.php (endpoint POST — un 301
+# tira el body del POST en muchos clientes).
+RewriteCond %{REQUEST_METHOD} =GET
+RewriteCond %{THE_REQUEST} \.php[\s?]
+RewriteCond %{REQUEST_URI} !admin/api\.php$
+RewriteRule ^admin/([a-z][a-z-]*)\.php$ %{ENV:BASE}admin/$1 [R=301,L]
+
 # /producto/{id}/{slug} → producto.php?id={id}
 RewriteRule ^producto/(\d+)(?:/[^/]*)?/?$ producto.php?id=$1 [L,QSA]
 
