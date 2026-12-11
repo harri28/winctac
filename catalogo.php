@@ -54,11 +54,6 @@ $currentPage = 'catalogo';
 require_once __DIR__ . '/includes/header.php';
 $ssrMostrarStock = !empty(getShopConfig()['mostrar_stock']);
 $ssrCarrito      = carritoActivo();
-
-// Categorías del menú lateral (las mismas que el menú desplegable: activas de la tienda).
-$catsSidebar = getDB()->prepare('SELECT id, nombre FROM categorias WHERE activo = TRUE AND tienda_id = ? ORDER BY nombre ASC');
-$catsSidebar->execute([TIENDA_ID]);
-$catsSidebar = $catsSidebar->fetchAll();
 ?>
 
 <?php require __DIR__ . '/includes/banner_slider.php'; ?>
@@ -66,18 +61,7 @@ $catsSidebar = $catsSidebar->fetchAll();
 <!-- PRODUCTOS -->
 <div class="page-wrapper">
 
-    <div class="container catalogo-layout">
-        <aside class="catalogo-sidebar">
-            <div class="catalogo-sidebar-titulo">Todas nuestras categorías:</div>
-            <ul class="catalogo-sidebar-lista">
-                <li><a href="<?= BASE_URL ?>/catalogo" class="<?= $catUrl === '' ? 'active' : '' ?>">Todos los productos <i class="fas fa-chevron-right"></i></a></li>
-                <?php foreach ($catsSidebar as $cs): $idCat = (string) (int) $cs['id']; ?>
-                <li><a href="<?= htmlspecialchars(catalogoUrlPagina(1, $idCat)) ?>" class="<?= $catUrl === $idCat ? 'active' : '' ?>"><?= htmlspecialchars($cs['nombre']) ?> <i class="fas fa-chevron-right"></i></a></li>
-                <?php endforeach; ?>
-            </ul>
-        </aside>
-
-        <div class="catalogo-main">
+    <div class="container">
         <div class="section-header">
             <h1 class="section-title" id="section-title">Todos los productos</h1>
         </div>
@@ -105,7 +89,6 @@ $catsSidebar = $catsSidebar->fetchAll();
                 <div class="spinner"></div> Cargando productos...
             </div>
             <?php endif; ?>
-        </div>
         </div>
     </div>
 </div>
