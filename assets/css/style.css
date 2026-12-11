@@ -341,6 +341,21 @@ img { max-width: 100%; display: block; }
 .cat-menu-item:hover      { background: var(--primary-bg); color: var(--primary); }
 .cat-menu-item.active     { background: var(--primary-bg); color: var(--primary); font-weight: 600; }
 
+/* ── Catálogo: menú de categorías a la izquierda (escritorio). En móvil se oculta y queda el menú desplegable. ── */
+.catalogo-layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 24px; align-items: start; }
+.catalogo-sidebar { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; position: sticky; top: 16px; }
+.catalogo-sidebar-titulo { background: #4b4b4f; color: #fff; font-weight: 700; font-size: .92rem; padding: 14px 16px; }
+.catalogo-sidebar-lista { list-style: none; margin: 0; padding: 0; max-height: calc(100vh - 150px); overflow-y: auto; }
+.catalogo-sidebar-lista a { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 11px 16px; color: var(--text); text-decoration: none; font-size: .88rem; border-bottom: 1px solid var(--border); }
+.catalogo-sidebar-lista a:hover { background: var(--primary-bg); color: var(--primary); }
+.catalogo-sidebar-lista a.active { background: var(--primary-bg); color: var(--primary); font-weight: 600; }
+.catalogo-sidebar-lista a i { font-size: .7rem; opacity: .5; }
+.catalogo-main { min-width: 0; }
+@media (max-width: 900px) {
+    .catalogo-layout { grid-template-columns: 1fr; }
+    .catalogo-sidebar { display: none; }
+}
+
 /* ── SECTION TITLE ── */
 .section-header {
     display: flex;
