@@ -321,6 +321,7 @@ img { max-width: 100%; display: block; }
 
 .cat-menu-wrap.open .cat-menu-dropdown {
     max-height: 420px;
+    overflow-y: auto; /* con muchas categorías, el menú se desplaza en vez de cortarse */
     opacity: 1;
 }
 
