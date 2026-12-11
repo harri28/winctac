@@ -303,26 +303,65 @@ img { max-width: 100%; display: block; }
 
 .cat-menu-btn:hover { color: var(--primary); }
 
+/* Panel de categorías: sale desde el borde izquierdo y se muestra encima del
+   contenido (no empuja la página). Se abre con el botón de las tres rayas. */
 .cat-menu-dropdown {
-    position: absolute;
-    top: calc(100% + 6px);
+    position: fixed;
+    top: 0;
     left: 0;
+    bottom: 0;
+    width: min(320px, 85vw);
+    height: 100vh;
     background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow);
-    min-width: 200px;
-    max-height: 0;
-    overflow: hidden;
-    transition: max-height .35s ease, opacity .25s;
-    opacity: 0;
-    z-index: 300;
+    box-shadow: var(--shadow-lg);
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform .3s ease, visibility .3s;
+    overflow-y: auto;
+    z-index: 400;
 }
 
 .cat-menu-wrap.open .cat-menu-dropdown {
-    max-height: 420px;
-    overflow-y: auto; /* con muchas categorías, el menú se desplaza en vez de cortarse */
+    transform: translateX(0);
+    visibility: visible;
+}
+
+.cat-menu-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, .45);
+    z-index: 399;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity .3s, visibility .3s;
+}
+
+.cat-menu-wrap.open .cat-menu-overlay {
     opacity: 1;
+    visibility: visible;
+}
+
+.cat-drawer-head {
+    position: sticky;
+    top: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #4b4b4f;
+    color: #fff;
+    font-weight: 700;
+    font-size: .92rem;
+    padding: 14px 16px;
+}
+
+.cat-drawer-close {
+    background: none;
+    border: none;
+    color: #fff;
+    font-size: 1.5rem;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 4px;
 }
 
 .cat-menu-item {

@@ -132,10 +132,12 @@ window.addEventListener('DOMContentLoaded', () => {
                 <i class="fas fa-bars"></i>
             </button>
             <div class="cat-menu-dropdown" id="cat-dropdown">
+                <div class="cat-drawer-head"><span>Todas nuestras categorías</span><button type="button" class="cat-drawer-close" id="cat-close" aria-label="Cerrar">&times;</button></div>
                 <div class="cat-menu-item" data-cat="all">
                     <i class="fas fa-th"></i> Todos los productos
                 </div>
             </div>
+        <div class="cat-menu-overlay" id="cat-overlay"></div>
         </div>
 
         <!-- Buscador -->
@@ -195,6 +197,15 @@ window.addEventListener('DOMContentLoaded', () => {
     });
     document.addEventListener('click', (e) => {
         if (!catWrap.contains(e.target)) catWrap.classList.remove('open');
+    });
+    // Cerrar el panel: con la X, tocando el fondo oscuro o con la tecla Escape.
+    document.getElementById('cat-close').addEventListener('click', (e) => {
+        e.stopPropagation();
+        catWrap.classList.remove('open');
+    });
+    document.getElementById('cat-overlay').addEventListener('click', () => catWrap.classList.remove('open'));
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') catWrap.classList.remove('open');
     });
 
     function irACategoria(id, nombre, el) {
