@@ -196,22 +196,13 @@ window.addEventListener('DOMContentLoaded', () => {
     const catToggle   = document.getElementById('cat-toggle');
     const catDropdown = document.getElementById('cat-dropdown');
 
-    // En computadora el menú se abre al pasar el cursor; en móvil (sin hover) con el toque.
-    const hoverOk = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-    let catHoverTimer = null;
+    // El botón se abre y cierra con el clic (no con el cursor).
     catToggle.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (hoverOk) catWrap.classList.add('open');
-        else catWrap.classList.toggle('open');
+        catWrap.classList.toggle('open');
     });
-    if (hoverOk) {
-        const abrirCat = () => { clearTimeout(catHoverTimer); catWrap.classList.add('open'); };
-        const cerrarCat = () => { catHoverTimer = setTimeout(() => catWrap.classList.remove('open'), 250); };
-        catToggle.addEventListener('mouseenter', abrirCat);
-        catDropdown.addEventListener('mouseenter', abrirCat);
-        catToggle.addEventListener('mouseleave', cerrarCat);
-        catDropdown.addEventListener('mouseleave', cerrarCat);
-    }
+    // En computadora (con mouse) las subcategorías se ven al pasar el cursor.
+    const hoverOk = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
     document.addEventListener('click', (e) => {
         if (!catWrap.contains(e.target)) catWrap.classList.remove('open');
     });
@@ -266,11 +257,30 @@ window.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    // Ocultar la columna de subcategorías (categoría sin subcategorías al pasar el cursor).
+    function ocultarSubcategorias() {
+        catCols.querySelectorAll('.cat-menu-item').forEach(i => i.classList.remove('active'));
+        catSubs.classList.remove('visible');
+        catSubs.innerHTML = '';
+        catDropdown.classList.remove('con-subs');
+    }
+
+    // Computadora: al pasar el cursor por una categoría se muestran sus subcategorías.
+    catCols.addEventListener('mouseover', (e) => {
+        if (!hoverOk) return;
+        const item = e.target.closest('.cat-menu-item');
+        if (!item || item.classList.contains('active')) return;
+        const cat = categoriasData.find(c => String(c.id) === item.dataset.cat);
+        if (cat && cat.subcategorias.length) mostrarSubcategorias(item, cat);
+        else ocultarSubcategorias();
+    });
+
+    // Clic: en computadora lleva a la categoría; en móvil despliega sus subcategorías debajo.
     catCols.addEventListener('click', (e) => {
         const item = e.target.closest('.cat-menu-item');
         if (!item) return;
         const cat = categoriasData.find(c => String(c.id) === item.dataset.cat);
-        if (!cat || !cat.subcategorias.length) {
+        if (!cat || !cat.subcategorias.length || hoverOk) {
             irACategoria(item.dataset.cat, item.textContent.trim(), item);
             return;
         }
