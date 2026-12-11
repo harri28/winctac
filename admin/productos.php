@@ -142,7 +142,7 @@ function paginaUrl(int $n, string $buscar, string $cat, string $estado): string 
 
 <?php if ($tab === 'api'): ?>
 <!-- Card 2: Sincronización SALIENTE (tu tienda consulta a la API del ERP cada N min) -->
-<div class="card" style="max-width:720px;margin-top:20px">
+<div class="card" style="margin-top:20px">
     <div class="card-title"><i class="fas fa-arrows-rotate"></i> Sincronización automática desde el ERP</div>
     <p style="color:var(--text-muted);font-size:.85rem;margin-bottom:16px">
         Tu tienda consulta periódicamente la API del ERP para actualizar el stock de los productos cuyo código coincide.
@@ -215,7 +215,7 @@ function paginaUrl(int $n, string $buscar, string $cat, string $estado): string 
 </div>
 
 <!-- Card 3: Prueba manual del ERP y sincronización de stock con botones -->
-<div class="card" style="max-width:720px;margin-top:20px">
+<div class="card" style="margin-top:20px">
     <div class="card-title"><i class="fas fa-flask"></i> Prueba y sincronización manual</div>
     <p style="color:var(--text-muted);font-size:.85rem;margin-bottom:16px">
         La consulta de prueba usa la URL, el token y el almacén del formulario de arriba, así que puedes probar antes de guardar.
@@ -307,8 +307,16 @@ async function erpConsultar(btn) {
             body: JSON.stringify({ descripcion: desc, ...erpCampos() }),
         });
         const j = await r.json();
-        if (!j.success) { erpMsg('erp-consulta-msg', j.error, 'error'); return; }
-        erpMsg('erp-consulta-msg', j.data.length + ' resultado(s).', 'ok');
+        const detalle = 'HTTP ' + j.http + ' · ' + j.segundos + ' s';
+        if (!j.success) {
+            erpMsg('erp-consulta-msg', j.error + ' (' + detalle + ')', 'error');
+            return;
+        }
+        let texto = detalle + ' · ' + j.data.length + ' resultado(s).';
+        if (j.data.length === 0) {
+            texto += ' El ERP busca el texto tal cual: revisa tildes, espacios y mayúsculas.';
+        }
+        erpMsg('erp-consulta-msg', texto, j.data.length ? 'ok' : 'info');
         if (j.data.length) cont.appendChild(erpTabla(j.data));
     } catch (e) {
         erpMsg('erp-consulta-msg', 'No se pudo consultar: ' + e.message, 'error');

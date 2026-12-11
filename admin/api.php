@@ -382,12 +382,14 @@ try {
             if ($desc === '' || mb_strlen($desc) > 200) { echo json_encode(['success' => false, 'error' => 'La descripción debe tener entre 1 y 200 caracteres.']); break; }
             if (!filter_var($url, FILTER_VALIDATE_URL)) { echo json_encode(['success' => false, 'error' => 'La URL del ERP no es válida.']); break; }
             if ($token === '')                         { echo json_encode(['success' => false, 'error' => 'Falta el token del ERP.']); break; }
-            try {
-                $items = erpBuscarArticulo($url, $token, $almac, $desc);
-                echo json_encode(['success' => true, 'data' => $items]);
-            } catch (RuntimeException $e) {
-                echo json_encode(['success' => false, 'error' => $e->getMessage()]);
-            }
+            $r = erpConsultarERP($url, $token, $almac, $desc);
+            echo json_encode([
+                'success'  => $r['ok'],
+                'http'     => $r['http'],
+                'segundos' => $r['segundos'],
+                'error'    => $r['error'],
+                'data'     => $r['data'],
+            ]);
             break;
         }
 

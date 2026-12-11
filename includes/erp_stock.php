@@ -15,8 +15,9 @@
 // a 0 y la corrida se da por terminada.
 // ============================================================
 
-// Consulta un artículo en el ERP por descripción. Devuelve la lista tal cual la entrega.
-function erpBuscarArticulo(string $url, string $token, string $almacen, string $descripcion): array {
+// Consulta un artículo en el ERP y devuelve el resultado completo:
+// código HTTP, tiempo, mensaje de error (si lo hubo) y los artículos.
+function erpConsultarERP(string $url, string $token, string $almacen, string $descripcion): array {
     $q = http_build_query([
         'descripcion'   => mb_substr($descripcion, 0, 200),
         'codigoAlmacen' => $almacen,
@@ -24,6 +25,7 @@ function erpBuscarArticulo(string $url, string $token, string $almacen, string $
     ]);
     $sep = strpos($url, '?') === false ? '?' : '&';
 
+    $inicio = microtime(true);
     $ch = curl_init($url . $sep . $q);
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true,
@@ -34,16 +36,32 @@ function erpBuscarArticulo(string $url, string $token, string $almacen, string $
         ],
     ]);
     $body = curl_exec($ch);
-    $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
     $err  = curl_error($ch);
     curl_close($ch);
+    $seg = round(microtime(true) - $inicio, 2);
 
-    if ($body === false)             throw new RuntimeException('No se pudo conectar con el ERP (' . $err . ')');
-    if ($code < 200 || $code >= 300) throw new RuntimeException('El ERP respondió HTTP ' . $code);
+    $fallo = fn (int $http, string $msg) => ['ok' => false, 'http' => $http, 'segundos' => $seg, 'error' => $msg, 'data' => []];
+
+    if ($body === false) return $fallo(0, 'No se pudo conectar con el ERP: ' . $err);
 
     $json = json_decode($body, true);
-    if (!is_array($json))            throw new RuntimeException('El ERP no devolvió JSON válido');
-    return $json;
+    if ($code < 200 || $code >= 300) {
+        // Intentamos extraer el mensaje que da el ERP (ej. "descripcion debe tener...").
+        $detalle = is_array($json) ? (string) ($json['mensaje'] ?? $json['error'] ?? $json['message'] ?? '') : '';
+        if ($detalle === '') $detalle = mb_substr(trim(strip_tags($body)), 0, 200);
+        return $fallo($code, 'El ERP respondió HTTP ' . $code . ($detalle !== '' ? ': ' . $detalle : ''));
+    }
+    if (!is_array($json)) return $fallo($code, 'El ERP respondió HTTP ' . $code . ' pero no devolvió JSON válido');
+
+    return ['ok' => true, 'http' => $code, 'segundos' => $seg, 'error' => '', 'data' => $json];
+}
+
+// Consulta un artículo en el ERP por descripción. Devuelve la lista tal cual la entrega.
+function erpBuscarArticulo(string $url, string $token, string $almacen, string $descripcion): array {
+    $r = erpConsultarERP($url, $token, $almacen, $descripcion);
+    if (!$r['ok']) throw new RuntimeException($r['error']);
+    return $r['data'];
 }
 
 // Procesa el siguiente lote de productos activos de la tienda (desde el cursor).
