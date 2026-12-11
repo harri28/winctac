@@ -3,6 +3,31 @@ $pageTitle   = 'Catálogo';
 $metaDescription = 'Catálogo virtual: productos organizados por categoría, con precios y fotografías.';
 $currentPage = 'catalogo';
 require_once __DIR__ . '/includes/header.php';
+require_once __DIR__ . '/includes/catalogo_publico.php';
+
+// Primera página del catálogo renderizada en el servidor (para que los buscadores
+// vean los productos y sus enlaces sin ejecutar JavaScript). Si la URL trae ?page=,
+// el JavaScript carga la página pedida como antes.
+$ssr = null;
+if (empty($_GET['page'])) {
+    $r = obtenerCatalogoPaginado(getDB(), [
+        'page'         => 1,
+        'per_page'     => 48,
+        'sort'         => 'nombre',
+        'categoria_id' => (string) ($_GET['categoria'] ?? ''),
+        'q'            => (string) ($_GET['q'] ?? ''),
+    ]);
+    $ssr = [
+        'total'       => $r['total'],
+        'total_pages' => $r['total_pages'],
+        'data'        => array_map(fn ($p) => [
+            'id' => (int) $p['id'], 'nombre' => $p['nombre'], 'precio' => $p['precio'],
+            'stock' => (int) $p['stock'], 'imagen' => $p['imagen'], 'categoria' => $p['categoria'],
+        ], $r['data']),
+    ];
+}
+$ssrMostrarStock = !empty(getShopConfig()['mostrar_stock']);
+$ssrCarrito      = carritoActivo();
 ?>
 
 <?php require __DIR__ . '/includes/banner_slider.php'; ?>
@@ -12,13 +37,23 @@ require_once __DIR__ . '/includes/header.php';
 
     <div class="container">
         <div class="section-header">
-            <h2 class="section-title" id="section-title">Todos los productos</h2>
+            <h1 class="section-title" id="section-title">Todos los productos</h1>
         </div>
 
         <div id="products-container">
+            <?php if ($ssr !== null): ?>
+                <?php if ($ssr['data']): ?>
+                <div class="products-grid">
+                    <?php foreach ($ssr['data'] as $sp): echo catalogoCardHTML($sp, $ssrMostrarStock, $ssrCarrito); endforeach; ?>
+                </div>
+                <?php else: ?>
+                <div class="empty-state"><i class="fas fa-box-open"></i><h3>Sin productos</h3><p>No se encontraron productos con los filtros seleccionados.</p></div>
+                <?php endif; ?>
+            <?php else: ?>
             <div class="loading-overlay">
                 <div class="spinner"></div> Cargando productos...
             </div>
+            <?php endif; ?>
         </div>
     </div>
 </div>
@@ -26,6 +61,9 @@ require_once __DIR__ . '/includes/header.php';
 <?php require_once __DIR__ . '/includes/footer.php'; ?>
 
 <script>
+// Primera página ya renderizada en el servidor (null si la URL trae ?page=).
+window.PRODUCTOS_SSR = <?= json_encode($ssr, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+
 // Paginación server-side: solo guardamos la página actual, nunca el catálogo
 // completo. Cada cambio de filtro/página hace un nuevo fetch con los params
 // correspondientes. productosPagina queda a mano para que agregarAlCarrito()
@@ -190,6 +228,10 @@ function irAPagina(n) {
     document.getElementById('section-title').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
+function escHtml(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
 function cardHTML(p) {
     const stock = parseInt(p.stock || 0);
     const stockLabel = stock <= 0 ? '<span class="product-stock out">Sin stock</span>'
@@ -198,10 +240,9 @@ function cardHTML(p) {
         : `<span class="product-stock">${stock} disponibles</span>`;
 
     const imgHTML = p.imagen
-        ? `<img class="product-img" src="${p.imagen}" alt="${p.nombre}" onerror="this.parentElement.innerHTML='<div class=\'product-img-placeholder\'><i class=\'fas fa-box\'></i></div>'">`
+        ? `<img class="product-img" src="${escHtml(p.imagen)}" alt="${escHtml(p.nombre)}" loading="lazy" onerror="this.parentElement.innerHTML='<div class=\'product-img-placeholder\'><i class=\'fas fa-box\'></i></div>'">`
         : `<div class="product-img-placeholder"><i class="fas fa-box"></i></div>`;
 
-    const nombreEsc = p.nombre.replace(/'/g,"\\'");
     // Si carrito.js llegó desactualizado (sin waLinkProducto), armamos el link
     // aquí para que no se caiga todo el catálogo por una tarjeta.
     const waHref = typeof waLinkProducto === 'function'
@@ -218,11 +259,11 @@ function cardHTML(p) {
            </button>`;
 
     return `
-    <div class="product-card" style="cursor:pointer" onclick="irAProducto(event,${p.id},'${nombreEsc}')">
+    <div class="product-card" style="cursor:pointer" onclick="irAProducto(event,${p.id})">
         ${imgHTML}
         <div class="product-body">
-            <div class="product-category">${p.categoria || ''}</div>
-            <div class="product-name">${p.nombre}</div>
+            <div class="product-category">${escHtml(p.categoria || '')}</div>
+            <div class="product-name"><a href="${urlProducto(p.id, p.nombre)}" style="color:inherit;text-decoration:none">${escHtml(p.nombre)}</a></div>
             <div class="product-price">S/ ${parseFloat(p.precio).toFixed(2)}</div>
             ${stockLabel}
         </div>
@@ -232,9 +273,10 @@ function cardHTML(p) {
     </div>`;
 }
 
-function irAProducto(e, id, nombre) {
+function irAProducto(e, id) {
     if (e.target.closest('.btn-add-cart') || e.target.closest('.btn-add-wa')) return;
-    window.location.href = urlProducto(id, nombre);
+    const p = productosPagina.find(x => x.id === id);
+    if (p) window.location.href = urlProducto(id, p.nombre);
 }
 
 function agregarAlCarrito(id) {
@@ -249,5 +291,11 @@ function agregarAlCarrito(id) {
     });
 }
 
-cargarProductos();
+if (window.PRODUCTOS_SSR) {
+    productosPagina = window.PRODUCTOS_SSR.data;
+    totalPaginas    = Math.max(1, window.PRODUCTOS_SSR.total_pages || 1);
+    renderProductos(window.PRODUCTOS_SSR.total);
+} else {
+    cargarProductos();
+}
 </script>

@@ -4,6 +4,7 @@
 // ============================================================
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/catalogo_publico.php';
 require_once __DIR__ . '/../includes/auth_cliente.php';
 require_once __DIR__ . '/../includes/puntos.php';
 require_once __DIR__ . '/../includes/identidad.php';   // clienteRegistrar() para "crear cuenta" en el checkout
@@ -45,73 +46,6 @@ function obtenerCatalogo(PDO $pdo): array {
 // anterior de "cargar todo y filtrar en JS", que no escala pasando los pocos
 // miles de productos. `crear_pedido` sigue usando obtenerCatalogo() porque
 // necesita el map completo id → precio/stock para revalidar el carrito.
-function obtenerCatalogoPaginado(PDO $pdo, array $filtros): array {
-    $imgBase = BASE_URL . '/uploads/productos/';
-    $page    = max(1, (int) ($filtros['page']     ?? 1));
-    $perPage = min(200, max(1, (int) ($filtros['per_page'] ?? 48)));
-    $catId   = (string) ($filtros['categoria_id'] ?? '');
-    $q       = trim((string) ($filtros['q'] ?? ''));
-    $sort    = (string) ($filtros['sort'] ?? 'nombre'); // nombre | nuevos | precio_asc | precio_desc
-
-    $where  = ['p.activo = TRUE', 'p.tienda_id = ?'];
-    $params = [TIENDA_ID];
-
-    if ($catId !== '' && $catId !== 'all') {
-        $where[] = 'p.categoria_id = ?';
-        $params[] = (int) $catId;
-    }
-
-    if ($q !== '') {
-        // Búsqueda insensible a mayúsculas sobre nombre, código y etiquetas (array JSON).
-        // Las etiquetas se castean a texto para que ILIKE las encuentre sin desempacar el JSON.
-        $where[] = '(p.nombre ILIKE ? OR p.codigo ILIKE ? OR p.etiquetas::text ILIKE ?)';
-        $like = '%' . $q . '%';
-        array_push($params, $like, $like, $like);
-    }
-
-    $orderBy = match ($sort) {
-        'nuevos'      => 'p.created_at DESC, p.id DESC',
-        'precio_asc'  => 'p.precio ASC,  p.nombre ASC',
-        'precio_desc' => 'p.precio DESC, p.nombre ASC',
-        default       => 'p.nombre ASC',
-    };
-
-    $whereSql = implode(' AND ', $where);
-
-    // Total: una query COUNT corta.
-    $countStmt = $pdo->prepare("SELECT COUNT(*) FROM productos p WHERE $whereSql");
-    $countStmt->execute($params);
-    $total = (int) $countStmt->fetchColumn();
-
-    $offset = ($page - 1) * $perPage;
-    // LIMIT y OFFSET se interpolan como enteros (ya saneados arriba), no como
-    // parámetros, porque algunos drivers PDO rechazan placeholders ahí.
-    $sql = "
-        SELECT p.id, p.nombre, p.codigo, p.descripcion, p.precio, p.stock,
-               p.categoria_id, c.nombre AS categoria, p.etiquetas, p.created_at,
-               CASE WHEN p.imagen_path <> '' THEN '$imgBase' || p.imagen_path ELSE NULL END AS imagen
-        FROM productos p
-        LEFT JOIN categorias c ON c.id = p.categoria_id
-        WHERE $whereSql
-        ORDER BY $orderBy
-        LIMIT $perPage OFFSET $offset
-    ";
-    $stmt = $pdo->prepare($sql);
-    $stmt->execute($params);
-    $productos = $stmt->fetchAll();
-    foreach ($productos as &$p) {
-        $tags = json_decode($p['etiquetas'] ?? '[]', true);
-        $p['etiquetas'] = is_array($tags) ? $tags : [];
-    }
-
-    return [
-        'data'        => $productos,
-        'total'       => $total,
-        'page'        => $page,
-        'per_page'    => $perPage,
-        'total_pages' => (int) ceil($total / $perPage),
-    ];
-}
 
 try {
     switch ($action) {
