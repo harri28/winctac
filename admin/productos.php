@@ -149,13 +149,14 @@ function paginaUrl(int $n, string $buscar, string $cat, string $estado): string 
         El cron del servidor dispara la sincronización; este formulario define cada cuánto y con qué credenciales.
     </p>
 
-    <form method="POST">
+<?php $syncBloqueado = !empty($syncCfg['erp_sync_url']); // con config guardada, el formulario arranca bloqueado ?>
+    <form method="POST" id="form-sync">
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrfToken()) ?>">
         <input type="hidden" name="accion_api" value="guardar_sync_config">
 
         <div class="form-group">
             <label class="form-label">URL del endpoint del ERP</label>
-            <input type="url" name="sync_url" id="sync-url" class="form-control" placeholder="https://pruebas.wintacsac.com/api/prueba/articulos/buscar"
+            <input type="url" name="sync_url" id="sync-url" class="form-control" <?= $syncBloqueado ? 'disabled' : '' ?> placeholder="https://pruebas.wintacsac.com/api/prueba/articulos/buscar"
                    value="<?= htmlspecialchars($syncCfg['erp_sync_url']) ?>" style="font-family:monospace">
             <div class="form-hint">Endpoint de búsqueda de artículos (termina en <code>/articulos/buscar</code>). La sincronización agrega <code>descripcion</code>, <code>codigoAlmacen</code> y <code>limite</code>.</div>
         </div>
@@ -163,7 +164,7 @@ function paginaUrl(int $n, string $buscar, string $cat, string $estado): string 
         <div class="form-group">
             <label class="form-label">Bearer token</label>
             <div style="display:flex;gap:6px">
-                <input type="password" name="sync_token" id="sync-token" class="form-control" placeholder="xxxxxxxxxxxxxxxxxxxx"
+                <input type="password" name="sync_token" id="sync-token" class="form-control" <?= $syncBloqueado ? 'disabled' : '' ?> placeholder="xxxxxxxxxxxxxxxxxxxx"
                        value="<?= htmlspecialchars($syncCfg['erp_sync_token']) ?>" style="font-family:monospace" autocomplete="off">
                 <button type="button" class="btn btn-secondary" onclick="toggleVerCampo('sync-token', this)" style="white-space:nowrap"><i class="fas fa-eye"></i> Ver</button>
             </div>
@@ -173,26 +174,32 @@ function paginaUrl(int $n, string $buscar, string $cat, string $estado): string 
         <div style="display:flex;gap:12px;flex-wrap:wrap">
             <div class="form-group" style="flex:1;min-width:180px">
                 <label class="form-label">Código de almacén</label>
-                <input type="text" name="sync_almacen" id="sync-almacen" class="form-control" placeholder="1007070001" maxlength="50"
+                <input type="text" name="sync_almacen" id="sync-almacen" class="form-control" <?= $syncBloqueado ? 'disabled' : '' ?> placeholder="1007070001" maxlength="50"
                        value="<?= htmlspecialchars($syncCfg['erp_sync_almacen']) ?>">
                 <div class="form-hint">Se envía como parámetro <code>codigoAlmacen</code>.</div>
             </div>
             <div class="form-group" style="width:160px">
                 <label class="form-label">Intervalo (min)</label>
-                <input type="number" name="sync_intervalo" class="form-control" min="5" max="1440" step="5"
+                <input type="number" name="sync_intervalo" class="form-control" <?= $syncBloqueado ? 'disabled' : '' ?> min="5" max="1440" step="5"
                        value="<?= intval($syncCfg['erp_sync_intervalo_min']) ?>">
                 <div class="form-hint">5 a 1440.</div>
             </div>
         </div>
 
         <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin:10px 0 18px 0">
-            <input type="checkbox" name="sync_activo" <?= $syncCfg['erp_sync_activo'] ? 'checked' : '' ?>>
+            <input type="checkbox" name="sync_activo" <?= $syncCfg['erp_sync_activo'] ? 'checked' : '' ?> <?= $syncBloqueado ? 'disabled' : '' ?>>
             <span>Activar sincronización automática</span>
         </label>
 
-        <button type="submit" class="btn btn-primary" style="font-size:.83rem">
-            <i class="fas fa-save"></i> Guardar configuración
-        </button>
+        <div style="display:flex;gap:10px">
+            <button type="submit" id="btn-guardar-sync" class="btn btn-primary" style="font-size:.83rem" <?= $syncBloqueado ? 'disabled' : '' ?>>
+                <i class="fas fa-save"></i> Guardar configuración
+            </button>
+            <button type="button" id="btn-editar-sync" class="btn btn-secondary" onclick="syncEditar()"
+                    style="font-size:.83rem;display:<?= $syncBloqueado ? 'inline-flex' : 'none' ?>">
+                <i class="fas fa-pen"></i> Editar
+            </button>
+        </div>
     </form>
 
     <!-- Estado del último run -->
@@ -246,6 +253,13 @@ function paginaUrl(int $n, string $buscar, string $cat, string $estado): string 
 </div>
 
 <script>
+// Desbloquea el formulario de sincronización para editarlo.
+function syncEditar() {
+    document.querySelectorAll('#form-sync input:not([type=hidden])').forEach(el => el.disabled = false);
+    document.getElementById('btn-guardar-sync').disabled = false;
+    document.getElementById('btn-editar-sync').style.display = 'none';
+}
+
 let erpDetenerFlag = false;
 
 function erpCampos() {
