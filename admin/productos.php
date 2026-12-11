@@ -13,18 +13,6 @@ $apiErr = '';
 // POST handlers de la pestaña "Configurar Api". El check CSRF corre en
 // admin/includes/header.php para todo POST, no hace falta validarlo aquí.
 $accionApi = $_POST['accion_api'] ?? '';
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && $accionApi === 'generar_token') {
-    $pdo->prepare('UPDATE config SET erp_api_token = ?, updated_at = NOW() WHERE id = ?')
-        ->execute([bin2hex(random_bytes(24)), TIENDA_ID]);
-    setFlashToast('Se generó un token nuevo. El anterior dejó de funcionar.', 'success');
-    header('Location: ' . BASE_URL . '/admin/productos.php?tab=api'); exit;
-}
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && $accionApi === 'revocar_token') {
-    $pdo->prepare("UPDATE config SET erp_api_token = '', updated_at = NOW() WHERE id = ?")->execute([TIENDA_ID]);
-    setFlashToast('La API de integración quedó desactivada.', 'success');
-    header('Location: ' . BASE_URL . '/admin/productos.php?tab=api'); exit;
-}
-
 // Guardar la config de polling saliente (sync desde API externa del ERP).
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $accionApi === 'guardar_sync_config') {
     $url       = trim($_POST['sync_url'] ?? '');
@@ -46,14 +34,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $accionApi === 'guardar_sync_config
     header('Location: ' . BASE_URL . '/admin/productos.php?tab=api'); exit;
 }
 
-// Token actual (vacío = API apagada) y config de sync. Solo se consulta cuando estamos en esa pestaña.
-$apiToken = '';
+// Config de sync del ERP. Solo se consulta cuando estamos en la pestaña api.
 $syncCfg  = ['erp_sync_url'=>'', 'erp_sync_token'=>'', 'erp_sync_almacen'=>'', 'erp_sync_intervalo_min'=>60, 'erp_sync_activo'=>false, 'erp_sync_ultimo_at'=>null, 'erp_sync_ultimo_resultado'=>''];
 if ($tab === 'api') {
-    $t = $pdo->prepare('SELECT erp_api_token, erp_sync_url, erp_sync_token, erp_sync_almacen, erp_sync_intervalo_min, erp_sync_activo, erp_sync_ultimo_at, erp_sync_ultimo_resultado FROM config WHERE id = ?');
+    $t = $pdo->prepare('SELECT erp_sync_url, erp_sync_token, erp_sync_almacen, erp_sync_intervalo_min, erp_sync_activo, erp_sync_ultimo_at, erp_sync_ultimo_resultado FROM config WHERE id = ?');
     $t->execute([TIENDA_ID]);
     $row = $t->fetch() ?: [];
-    $apiToken = (string) ($row['erp_api_token'] ?? '');
     foreach ($syncCfg as $k => $_) if (isset($row[$k])) $syncCfg[$k] = $row[$k];
 }
 
@@ -155,64 +141,6 @@ function paginaUrl(int $n, string $buscar, string $cat, string $estado): string 
 </div>
 
 <?php if ($tab === 'api'): ?>
-<div class="card" style="max-width:720px">
-    <div class="card-title"><i class="fas fa-plug"></i> API de integración ERP</div>
-    <p style="color:var(--text-muted);font-size:.85rem;margin-bottom:16px">
-        El token autentica al sistema externo que llama al endpoint. Si lo revocas o regeneras, el token anterior deja de funcionar al instante.
-        Documentación completa: <a href="<?= BASE_URL ?>/docs/integracion-erp.md" target="_blank" style="color:var(--primary)">docs/integracion-erp.md</a>.
-    </p>
-
-    <div class="form-group">
-        <label class="form-label">Endpoint (base URL)</label>
-        <div style="display:flex;gap:6px">
-            <input type="text" id="api-url" class="form-control" readonly value="<?= htmlspecialchars(BASE_URL . '/api/erp.php') ?>" style="font-family:monospace;background:var(--surface-3)">
-            <button type="button" class="btn btn-secondary" onclick="copiarTexto('api-url', this)" style="white-space:nowrap"><i class="fas fa-copy"></i> Copiar</button>
-        </div>
-        <div class="form-hint">Acciones: <code>?action=ping</code>, <code>?action=productos</code>, <code>?action=compras</code>. Header: <code>Authorization: Bearer &lt;token&gt;</code>.</div>
-    </div>
-
-    <div class="form-group">
-        <label class="form-label">
-            Token actual
-            <?php if ($apiToken): ?>
-            <span class="badge" style="background:var(--success-bg);color:#166534;margin-left:6px">API activa</span>
-            <?php else: ?>
-            <span class="badge" style="background:#fef3c7;color:#92400e;margin-left:6px">Desactivada</span>
-            <?php endif; ?>
-        </label>
-        <?php if ($apiToken): ?>
-        <div style="display:flex;gap:6px">
-            <input type="password" id="api-token" class="form-control" readonly value="<?= htmlspecialchars($apiToken) ?>" style="font-family:monospace">
-            <button type="button" class="btn btn-secondary" onclick="toggleVerToken(this)" style="white-space:nowrap"><i class="fas fa-eye"></i> Ver</button>
-            <button type="button" class="btn btn-secondary" onclick="copiarTexto('api-token', this)" style="white-space:nowrap"><i class="fas fa-copy"></i> Copiar</button>
-        </div>
-        <?php else: ?>
-        <div style="padding:14px;background:var(--surface-3);border-radius:8px;color:var(--text-muted);font-size:.85rem">
-            Todavía no hay token. Genera uno para habilitar el endpoint.
-        </div>
-        <?php endif; ?>
-    </div>
-
-    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px">
-        <form method="POST" onsubmit="return confirm('Esto invalida el token actual. ¿Continuar?');" style="margin:0">
-            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrfToken()) ?>">
-            <input type="hidden" name="accion_api" value="generar_token">
-            <button type="submit" class="btn btn-primary" style="font-size:.83rem">
-                <i class="fas fa-key"></i> <?= $apiToken ? 'Regenerar token' : 'Generar token' ?>
-            </button>
-        </form>
-        <?php if ($apiToken): ?>
-        <form method="POST" onsubmit="return confirm('Esto apaga la API para esta tienda. ¿Continuar?');" style="margin:0">
-            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrfToken()) ?>">
-            <input type="hidden" name="accion_api" value="revocar_token">
-            <button type="submit" class="btn btn-secondary" style="font-size:.83rem;color:var(--danger)">
-                <i class="fas fa-ban"></i> Desactivar API
-            </button>
-        </form>
-        <?php endif; ?>
-    </div>
-</div>
-
 <!-- Card 2: Sincronización SALIENTE (tu tienda consulta a la API del ERP cada N min) -->
 <div class="card" style="max-width:720px;margin-top:20px">
     <div class="card-title"><i class="fas fa-arrows-rotate"></i> Sincronización automática desde el ERP</div>
@@ -414,21 +342,6 @@ function toggleVerCampo(id, btn) {
 }
 </script>
 
-<script>
-function copiarTexto(id, btn) {
-    const el = document.getElementById(id);
-    const prev = el.type;
-    el.type = 'text'; el.select(); document.execCommand('copy'); el.type = prev;
-    const original = btn.innerHTML;
-    btn.innerHTML = '<i class="fas fa-check"></i> Copiado';
-    setTimeout(() => { btn.innerHTML = original; }, 1500);
-}
-function toggleVerToken(btn) {
-    const el = document.getElementById('api-token');
-    el.type = el.type === 'password' ? 'text' : 'password';
-    btn.innerHTML = el.type === 'text' ? '<i class="fas fa-eye-slash"></i> Ocultar' : '<i class="fas fa-eye"></i> Ver';
-}
-</script>
 
 <?php else: ?>
 
