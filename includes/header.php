@@ -133,8 +133,13 @@ window.addEventListener('DOMContentLoaded', () => {
             </button>
             <div class="cat-menu-dropdown" id="cat-dropdown">
                 <div class="cat-drawer-head"><span>Todas nuestras categorías</span><button type="button" class="cat-drawer-close" id="cat-close" aria-label="Cerrar">&times;</button></div>
-                <div class="cat-menu-item" data-cat="all">
-                    <i class="fas fa-th"></i> Todos los productos
+                <div class="cat-drawer-body">
+                    <div class="cat-col-cats" id="cat-col-cats">
+                        <div class="cat-menu-item" data-cat="all">
+                            <i class="fas fa-th"></i> Todos los productos
+                        </div>
+                    </div>
+                    <div class="cat-col-subs" id="cat-col-subs"></div>
                 </div>
             </div>
         <div class="cat-menu-overlay" id="cat-overlay"></div>
@@ -218,22 +223,60 @@ window.addEventListener('DOMContentLoaded', () => {
         catWrap.classList.remove('open');
     }
 
-    catDropdown.addEventListener('click', (e) => {
+    const catCols = document.getElementById('cat-col-cats');
+    const catSubs = document.getElementById('cat-col-subs');
+    let categoriasData = [];
+    const escapar = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const esMovil = () => window.matchMedia('(max-width: 640px)').matches;
+
+    // Enlaces de una categoría: "Ver todo" y uno por cada subcategoría con productos.
+    function subcategoriasHTML(cat) {
+        const base = window.BASE_URL + '/catalogo?categoria=' + encodeURIComponent(cat.id);
+        const enlaces = cat.subcategorias.map(s =>
+            `<a class="cat-sub-link" href="${base}&subcategoria=${encodeURIComponent(s.id)}">${escapar(s.nombre)}</a>`).join('');
+        return `<a class="cat-sub-link cat-sub-todo" href="${base}"><i class="fas fa-arrow-right"></i> Ver todo</a>${enlaces}`;
+    }
+
+    // Escritorio: columna de la derecha. Móvil: lista debajo de la categoría elegida.
+    function mostrarSubcategorias(item, cat) {
+        catCols.querySelectorAll('.cat-menu-item').forEach(i => i.classList.remove('active'));
+        catCols.querySelectorAll('.cat-sub-inline').forEach(n => n.remove());
+        item.classList.add('active');
+        if (esMovil()) {
+            const bloque = document.createElement('div');
+            bloque.className = 'cat-sub-inline';
+            bloque.innerHTML = subcategoriasHTML(cat);
+            item.after(bloque);
+        } else {
+            catSubs.innerHTML = `<div class="cat-sub-titulo">${escapar(cat.nombre)}</div>` + subcategoriasHTML(cat);
+            catSubs.classList.add('visible');
+            catDropdown.classList.add('con-subs');
+        }
+    }
+
+    catCols.addEventListener('click', (e) => {
         const item = e.target.closest('.cat-menu-item');
         if (!item) return;
-        irACategoria(item.dataset.cat, item.textContent.trim(), item);
+        const cat = categoriasData.find(c => String(c.id) === item.dataset.cat);
+        if (!cat || !cat.subcategorias.length) {
+            irACategoria(item.dataset.cat, item.textContent.trim(), item);
+            return;
+        }
+        mostrarSubcategorias(item, cat);
     });
 
     fetch(window.BASE_URL + '/api/index.php?action=categorias')
         .then(r => r.json())
         .then(data => {
             if (!data.success) return;
-            data.data.forEach(cat => {
+            categoriasData = data.data;
+            categoriasData.forEach(cat => {
                 const item = document.createElement('div');
                 item.className = 'cat-menu-item';
                 item.dataset.cat = cat.id;
-                item.innerHTML = `<i class="fas fa-tag"></i> ${cat.nombre}`;
-                catDropdown.appendChild(item);
+                const flecha = cat.subcategorias.length ? '<i class="fas fa-chevron-right cat-chevron"></i>' : '';
+                item.innerHTML = `<i class="fas fa-tag"></i> <span class="cat-nombre">${escapar(cat.nombre)}</span> ${flecha}`;
+                catCols.appendChild(item);
             });
             document.dispatchEvent(new CustomEvent('categoriasListas'));
         })

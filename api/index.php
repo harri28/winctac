@@ -54,7 +54,22 @@ try {
         case 'categorias':
             $catsStmt = $pdo->prepare('SELECT id, nombre FROM categorias WHERE activo = TRUE AND tienda_id = ? ORDER BY nombre ASC');
             $catsStmt->execute([TIENDA_ID]);
-            echo json_encode(['success' => true, 'data' => $catsStmt->fetchAll()]);
+            $cats = $catsStmt->fetchAll();
+            // Subcategorías con al menos un producto activo, agrupadas por categoría.
+            $subStmt = $pdo->prepare('SELECT s.id, s.nombre, s.categoria_id FROM subcategorias s
+                WHERE s.activo = TRUE AND s.tienda_id = ?
+                  AND EXISTS (SELECT 1 FROM productos p WHERE p.subcategoria_id = s.id AND p.activo = TRUE AND p.tienda_id = s.tienda_id)
+                ORDER BY s.nombre ASC');
+            $subStmt->execute([TIENDA_ID]);
+            $subsPorCat = [];
+            foreach ($subStmt->fetchAll() as $s) {
+                $subsPorCat[(int) $s['categoria_id']][] = ['id' => (int) $s['id'], 'nombre' => $s['nombre']];
+            }
+            foreach ($cats as &$c) {
+                $c['subcategorias'] = $subsPorCat[(int) $c['id']] ?? [];
+            }
+            unset($c);
+            echo json_encode(['success' => true, 'data' => $cats]);
             break;
 
         // ── PRODUCTOS ───────────────────────────────────────
@@ -67,6 +82,7 @@ try {
                 'page'         => $_GET['page']      ?? 1,
                 'per_page'     => $_GET['per_page']  ?? 48,
                 'categoria_id' => $_GET['categoria'] ?? null,
+                'subcategoria_id' => $_GET['subcategoria'] ?? null,
                 'q'            => $_GET['q']         ?? '',
                 'sort'         => $_GET['sort']      ?? 'nombre',
             ]);

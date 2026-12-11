@@ -18,6 +18,12 @@ function obtenerCatalogoPaginado(PDO $pdo, array $filtros): array {
         $params[] = (int) $catId;
     }
 
+    $subId = (string) ($filtros['subcategoria_id'] ?? '');
+    if ($subId !== '' && ctype_digit($subId)) {
+        $where[] = 'p.subcategoria_id = ?';
+        $params[] = (int) $subId;
+    }
+
     if ($q !== '') {
         // Búsqueda insensible a mayúsculas sobre nombre, código y etiquetas (array JSON).
         // Las etiquetas se castean a texto para que ILIKE las encuentre sin desempacar el JSON.
@@ -115,16 +121,17 @@ function catalogoCardHTML(array $p, bool $mostrarStock, bool $carritoActivo): st
 }
 
 // URL de una página del catálogo. Cada página tiene su propia URL (?categoria, ?q, ?page).
-function catalogoUrlPagina(int $pagina, string $categoria = '', string $q = ''): string {
+function catalogoUrlPagina(int $pagina, string $categoria = '', string $q = '', string $subcategoria = ''): string {
     $p = [];
     if ($categoria !== '' && $categoria !== 'all') $p['categoria'] = $categoria;
+    if ($subcategoria !== '')                       $p['subcategoria'] = $subcategoria;
     if ($q !== '')                                  $p['q'] = $q;
     if ($pagina > 1)                                $p['page'] = $pagina;
     return BASE_URL . '/catalogo' . ($p ? '?' . http_build_query($p) : '');
 }
 
 // Paginación con enlaces reales (mismo rango que paginacionHTML() en catalogo.php).
-function catalogoPaginacionHTML(int $actual, int $total, string $categoria = '', string $q = ''): string {
+function catalogoPaginacionHTML(int $actual, int $total, string $categoria = '', string $q = '', string $subcategoria = ''): string {
     if ($total <= 1) return '';
     $e = fn ($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
 
@@ -138,13 +145,13 @@ function catalogoPaginacionHTML(int $actual, int $total, string $categoria = '',
     foreach ($paginas as $n) {
         $botones .= $n === '...'
             ? '<span class="page-ellipsis">…</span>'
-            : '<a class="page-btn' . ($n === $actual ? ' active' : '') . '" href="' . $e(catalogoUrlPagina($n, $categoria, $q)) . '" onclick="irAPagina(' . $n . '); return false;">' . $n . '</a>';
+            : '<a class="page-btn' . ($n === $actual ? ' active' : '') . '" href="' . $e(catalogoUrlPagina($n, $categoria, $q, $subcategoria)) . '" onclick="irAPagina(' . $n . '); return false;">' . $n . '</a>';
     }
     $prev = $actual > 1
-        ? '<a class="page-btn page-nav" href="' . $e(catalogoUrlPagina($actual - 1, $categoria, $q)) . '" onclick="irAPagina(' . ($actual - 1) . '); return false;" rel="prev"><i class="fas fa-chevron-left"></i></a>'
+        ? '<a class="page-btn page-nav" href="' . $e(catalogoUrlPagina($actual - 1, $categoria, $q, $subcategoria)) . '" onclick="irAPagina(' . ($actual - 1) . '); return false;" rel="prev"><i class="fas fa-chevron-left"></i></a>'
         : '<span class="page-btn page-nav" aria-disabled="true"><i class="fas fa-chevron-left"></i></span>';
     $next = $actual < $total
-        ? '<a class="page-btn page-nav" href="' . $e(catalogoUrlPagina($actual + 1, $categoria, $q)) . '" onclick="irAPagina(' . ($actual + 1) . '); return false;" rel="next"><i class="fas fa-chevron-right"></i></a>'
+        ? '<a class="page-btn page-nav" href="' . $e(catalogoUrlPagina($actual + 1, $categoria, $q, $subcategoria)) . '" onclick="irAPagina(' . ($actual + 1) . '); return false;" rel="next"><i class="fas fa-chevron-right"></i></a>'
         : '<span class="page-btn page-nav" aria-disabled="true"><i class="fas fa-chevron-right"></i></span>';
 
     return '<div class="pagination">' . $prev . $botones . $next . '</div>';

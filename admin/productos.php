@@ -506,6 +506,10 @@ function toggleVerCampo(id, btn) {
         ORDER BY c.nombre ASC');
     $catsPanel->execute([TIENDA_ID]);
     $catsPanel = $catsPanel->fetchAll();
+    // Nombres de subcategorías por categoría (separados por coma).
+    $stSubs = $pdo->prepare("SELECT categoria_id, string_agg(nombre, ', ' ORDER BY nombre) AS nombres FROM subcategorias WHERE tienda_id = ? AND activo = TRUE GROUP BY categoria_id");
+    $stSubs->execute([TIENDA_ID]);
+    $subsNombres = $stSubs->fetchAll(PDO::FETCH_KEY_PAIR);
 ?>
 <div class="card" style="margin-top:4px">
     <div class="card-title"><i class="fas fa-tags"></i> Categorías del catálogo</div>
@@ -518,12 +522,13 @@ function toggleVerCampo(id, btn) {
 
     <table class="data-table" style="margin-bottom:20px">
         <thead>
-            <tr><th>Nombre</th><th>Productos</th><th>Estado</th><th>Acciones</th></tr>
+            <tr><th>Nombre</th><th>Subcategorías</th><th>Productos</th><th>Estado</th><th>Acciones</th></tr>
         </thead>
         <tbody>
         <?php foreach ($catsPanel as $c): ?>
         <tr>
             <td style="font-weight:600"><?= htmlspecialchars($c['nombre']) ?></td>
+            <td style="font-size:.82rem;color:var(--text-muted)"><?= htmlspecialchars($subsNombres[$c['id']] ?? '—') ?></td>
             <td><?= (int) $c['total_productos'] ?></td>
             <td>
                 <span style="font-size:.72rem;font-weight:700;padding:3px 10px;border-radius:20px;<?= $c['activo'] ? 'background:#dcfce7;color:#166534' : 'background:#f1f5f9;color:#94a3b8' ?>">
@@ -545,7 +550,7 @@ function toggleVerCampo(id, btn) {
         </tr>
         <?php endforeach; ?>
         <?php if (!$catsPanel): ?>
-        <tr><td colspan="4" style="text-align:center;color:var(--text-muted)">Sin categorías todavía</td></tr>
+        <tr><td colspan="5" style="text-align:center;color:var(--text-muted)">Sin categorías todavía</td></tr>
         <?php endif; ?>
         </tbody>
     </table>

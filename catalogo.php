@@ -20,15 +20,31 @@ $metaDescription = $catNombre !== ''
 $pagina   = max(1, (int) ($_GET['page'] ?? 1));
 $busqueda = trim((string) ($_GET['q'] ?? ''));
 $catUrl   = $catNombre !== '' ? (string) (int) $catSel : '';
+
+// Subcategoría (solo si pertenece a la categoría elegida y está activa).
+$subUrl    = '';
+$subNombre = '';
+$subSel    = (string) ($_GET['subcategoria'] ?? '');
+if ($subSel !== '' && ctype_digit($subSel) && $catUrl !== '') {
+    $ss = getDB()->prepare('SELECT nombre FROM subcategorias WHERE id = ? AND categoria_id = ? AND tienda_id = ? AND activo = TRUE');
+    $ss->execute([(int) $subSel, (int) $catUrl, TIENDA_ID]);
+    $subNombre = (string) $ss->fetchColumn();
+    if ($subNombre !== '') {
+        $subUrl = (string) (int) $subSel;
+        $pageTitle = $subNombre . ' | ' . $catNombre;
+        $metaDescription = 'Productos de ' . $subNombre . ' (' . $catNombre . ') en ' . $shopNombre . ': precios y disponibilidad.';
+    }
+}
 // Cada página tiene su propia canónica (categoría y página); las búsquedas no se indexan.
-$canonicalUrl = catalogoUrlPagina($pagina, $catUrl, '');
+$canonicalUrl = catalogoUrlPagina($pagina, $catUrl, '', $subUrl);
 $noindex      = $busqueda !== '';
 
 // Página del catálogo renderizada en el servidor (los buscadores ven productos,
 // enlaces y paginación sin ejecutar JavaScript). El JavaScript la vuelve a dibujar al cargar.
-$consultarPagina = function (int $pag) use ($catUrl, $busqueda): array {
+$consultarPagina = function (int $pag) use ($catUrl, $subUrl, $busqueda): array {
     $r = obtenerCatalogoPaginado(getDB(), [
-        'page' => $pag, 'per_page' => 48, 'sort' => 'nombre', 'categoria_id' => $catUrl, 'q' => $busqueda,
+        'page' => $pag, 'per_page' => 48, 'sort' => 'nombre', 'categoria_id' => $catUrl,
+        'subcategoria_id' => $subUrl, 'q' => $busqueda,
     ]);
     return [
         'page'        => $r['page'],
@@ -80,7 +96,7 @@ $ssrCarrito      = carritoActivo();
                 <div class="products-grid">
                     <?php foreach ($ssr['data'] as $sp): echo catalogoCardHTML($sp, $ssrMostrarStock, $ssrCarrito); endforeach; ?>
                 </div>
-                <?= catalogoPaginacionHTML($ssr['page'], $ssr['total_pages'], $catUrl, $busqueda) ?>
+                <?= catalogoPaginacionHTML($ssr['page'], $ssr['total_pages'], $catUrl, $busqueda, $subUrl) ?>
                 <?php else: ?>
                 <div class="empty-state"><i class="fas fa-box-open"></i><h3>Sin productos</h3><p>No se encontraron productos con los filtros seleccionados.</p></div>
                 <?php endif; ?>
@@ -105,6 +121,7 @@ window.PRODUCTOS_SSR = <?= json_encode($ssr, JSON_UNESCAPED_UNICODE | JSON_HEX_T
 // pueda tomar los datos del producto sin re-fetchearlos.
 let productosPagina = [];
 let categoriaActiva = 'all';
+let subcategoriaActiva = '';
 let paginaActual    = 1;
 let totalPaginas    = 1;
 let busquedaActual  = '';
@@ -113,6 +130,7 @@ const PRODUCTOS_POR_PAGINA = 48;
 // Si llegamos desde otra página con ?categoria= o ?q=, aplicarlo de entrada
 const _params = new URLSearchParams(window.location.search);
 if (_params.get('categoria')) categoriaActiva = _params.get('categoria');
+if (_params.get('subcategoria')) subcategoriaActiva = _params.get('subcategoria');
 if (_params.get('q')) {
     document.getElementById('header-search-input').value = _params.get('q');
     busquedaActual = _params.get('q');
@@ -136,6 +154,7 @@ document.addEventListener('categoriasListas', marcarCategoriaActiva);
 // aquí, para filtrar sin recargar la página — ahora refetchea al server.
 window.filtrarCategoriaInicio = function(id, nombre, el) {
     categoriaActiva = id;
+    subcategoriaActiva = '';
     document.querySelectorAll('.cat-menu-item').forEach(i => i.classList.remove('active'));
     if (el) el.classList.add('active');
     document.getElementById('section-title').textContent = id === 'all' ? 'Todos los productos' : nombre;
@@ -171,6 +190,7 @@ async function cargarProductos(intento = 1) {
         per_page: PRODUCTOS_POR_PAGINA,
     });
     if (categoriaActiva && categoriaActiva !== 'all') params.set('categoria', categoriaActiva);
+    if (subcategoriaActiva) params.set('subcategoria', subcategoriaActiva);
     if (busquedaActual) params.set('q', busquedaActual);
 
     try {
@@ -260,6 +280,7 @@ function paginacionHTML(totalPaginas) {
 function urlPagina(n) {
     const p = new URLSearchParams();
     if (categoriaActiva && categoriaActiva !== 'all') p.set('categoria', categoriaActiva);
+    if (subcategoriaActiva) p.set('subcategoria', subcategoriaActiva);
     if (busquedaActual) p.set('q', busquedaActual);
     if (n > 1) p.set('page', n);
     const qs = p.toString();
