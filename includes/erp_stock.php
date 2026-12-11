@@ -151,7 +151,7 @@ function erpSincronizarStockLote(PDO $pdo, int $tiendaId, string $url, string $t
     $filas = $lista->fetchAll();
 
     $res = ['inicio' => $cursor === 0, 'procesados' => 0, 'actualizados' => 0, 'sin_cambio' => 0,
-            'sin_match' => 0, 'errores' => 0, 'pendientes' => 0, 'terminado' => false];
+            'sin_match' => 0, 'errores' => 0, 'pendientes' => 0, 'terminado' => false, 'detalle' => []];
 
     if (!$filas) {
         $pdo->prepare('UPDATE config SET erp_sync_cursor = 0 WHERE id = ?')->execute([$tiendaId]);
@@ -175,6 +175,7 @@ function erpSincronizarStockLote(PDO $pdo, int $tiendaId, string $url, string $t
             $items = erpBuscarArticulo($url, $token, $almacen, (string) $p['nombre']);
         } catch (Throwable $e) {
             $res['errores']++;
+            $res['detalle'][] = ['codigo' => $p['codigo'], 'nombre' => $p['nombre'], 'estado' => 'error', 'mensaje' => $e->getMessage()];
             if (++$consecutivos >= 20) throw new RuntimeException('20 errores seguidos del ERP; lote cancelado (' . $e->getMessage() . ')');
             continue;
         }
@@ -190,7 +191,11 @@ function erpSincronizarStockLote(PDO $pdo, int $tiendaId, string $url, string $t
                 break;
             }
         }
-        if ($stock === null) { $res['sin_match']++; continue; }
+        if ($stock === null) {
+            $res['sin_match']++;
+            $res['detalle'][] = ['codigo' => $p['codigo'], 'nombre' => $p['nombre'], 'estado' => 'sin_match'];
+            continue;
+        }
 
         [$catId, $subId] = erpClasificar($pdo, $tiendaId, $match, $cacheClas);
         if ($catId === null) {
@@ -201,8 +206,9 @@ function erpSincronizarStockLote(PDO $pdo, int $tiendaId, string $url, string $t
             $updClas->execute([$stock, $catId, $subId, (int) $p['id'], $tiendaId, $stock, $catId, $subId]);
             $cambio = $updClas->rowCount();
         }
-        if ($cambio > 0) $res['actualizados']++;
-        else             $res['sin_cambio']++;
+        if ($cambio > 0) { $res['actualizados']++; $estado = 'actualizado'; }
+        else             { $res['sin_cambio']++;   $estado = 'sin_cambio'; }
+        $res['detalle'][] = ['codigo' => $p['codigo'], 'nombre' => $p['nombre'], 'estado' => $estado, 'stock' => $stock];
     }
 
     $pdo->prepare('UPDATE config SET erp_sync_cursor = ? WHERE id = ?')->execute([$ultimoId, $tiendaId]);

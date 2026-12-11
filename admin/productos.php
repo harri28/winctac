@@ -364,8 +364,12 @@ async function erpConsultar(btn) {
         btn.disabled = false;
     }
 }
-async function erpPedirLote() {
-    const r = await fetch('api.php?action=erp_sincronizar_lote', { method: 'POST' });
+async function erpPedirLote(limite = 20) {
+    const r = await fetch('api.php?action=erp_sincronizar_lote', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ limite }),
+    });
     const j = await r.json();
     if (!j.success) { erpMsg('erp-lote-msg', j.error, 'error'); return null; }
     erpMsg('erp-lote-msg',
@@ -377,23 +381,110 @@ async function erpLote(btn) {
     btn.disabled = true;
     try { await erpPedirLote(); } finally { btn.disabled = false; }
 }
+// ── Ventana de progreso de "Sincronizar todo" ──
+function erpModalAbrir() {
+    erpModalCerrar();
+    const ov = document.createElement('div');
+    ov.id = 'erp-modal';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:300;display:flex;align-items:center;justify-content:center;padding:16px';
+    ov.innerHTML = `
+      <div style="background:#fff;border-radius:12px;width:min(580px,100%);box-shadow:0 20px 50px rgba(0,0,0,.25);padding:18px">
+        <div style="font-weight:700;font-size:.95rem;margin-bottom:4px"><i class="fas fa-arrows-rotate"></i> Sincronizando stock y categorías</div>
+        <div id="erp-modal-resumen" style="font-size:.82rem;color:var(--text-muted);margin-bottom:12px">Iniciando…</div>
+        <div id="erp-modal-lista" style="height:400px;overflow-y:auto;border:1px solid var(--border);border-radius:8px"></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
+          <button type="button" id="erp-modal-detener" class="btn btn-secondary" style="font-size:.83rem" onclick="erpDetener()"><i class="fas fa-stop"></i> Detener</button>
+          <button type="button" id="erp-modal-cerrar" class="btn btn-primary" style="font-size:.83rem" disabled onclick="erpModalCerrar()">Cerrar</button>
+        </div>
+      </div>`;
+    document.body.appendChild(ov);
+}
+function erpModalCerrar() {
+    const ov = document.getElementById('erp-modal');
+    if (ov) ov.remove();
+}
+// Agrega una fila "sincronizando..." y devuelve sus elementos para actualizarla.
+function erpAgregarFila() {
+    const lista = document.getElementById('erp-modal-lista');
+    const fila = document.createElement('div');
+    fila.style.cssText = 'display:flex;justify-content:space-between;gap:12px;padding:9px 12px;border-bottom:1px solid var(--border);font-size:.84rem';
+    const nombre = document.createElement('span');
+    nombre.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0';
+    nombre.textContent = 'Siguiente producto';
+    const estado = document.createElement('span');
+    estado.style.cssText = 'flex-shrink:0;font-weight:600;color:var(--text-muted)';
+    estado.innerHTML = '<i class="fas fa-spinner fa-spin"></i> sincronizando...';
+    fila.append(nombre, estado);
+    lista.appendChild(fila);
+    lista.scrollTop = lista.scrollHeight;
+    return { fila, nombre, estado };
+}
+function erpPintarFila(f, d) {
+    f.nombre.textContent = d.nombre;
+    if (d.estado === 'error') {
+        f.estado.style.color = 'var(--danger)';
+        f.estado.textContent = 'error: ' + (d.mensaje || '');
+    } else if (d.estado === 'sin_match') {
+        f.estado.style.color = '#92400e';
+        f.estado.textContent = 'sin match';
+    } else {
+        f.estado.style.color = '#166534';
+        f.estado.innerHTML = '<i class="fas fa-check"></i> completo';
+    }
+    document.getElementById('erp-modal-lista').scrollTop = document.getElementById('erp-modal-lista').scrollHeight;
+}
+
+// Sincroniza producto por producto, mostrando cada uno en la ventana.
 async function erpSincronizarTodo(btn) {
     erpDetenerFlag = false;
     btn.disabled = true;
+    erpModalAbrir();
+    const acum = { procesados: 0, completos: 0, sin_match: 0, errores: 0 };
+    const pintarResumen = () => {
+        document.getElementById('erp-modal-resumen').textContent =
+            `Procesados: ${acum.procesados} · completos: ${acum.completos} · sin match: ${acum.sin_match} · errores: ${acum.errores}`;
+    };
+    let terminado = false;
+    let fallo = false;
     try {
-        let j;
-        do {
-            j = await erpPedirLote();
-            if (!j) break;                       // error: ya se mostró el mensaje
-            if (j.terminado) break;
-            if (erpDetenerFlag) {
-                erpMsg('erp-lote-msg', 'Detenido. El avance quedó guardado; "Sincronizar todo" retoma desde el último producto.', 'info');
+        while (!terminado && !erpDetenerFlag) {
+            const f = erpAgregarFila();
+            const j = await erpPedirLote(1);
+            if (!j) { // error ya mostrado en el panel
+                f.estado.style.color = 'var(--danger)';
+                f.estado.textContent = 'no se pudo consultar';
+                fallo = true;
                 break;
             }
-        } while (true);
+            if (!j.detalle || !j.detalle.length) { // no quedan productos
+                f.fila.remove();
+                terminado = true;
+                break;
+            }
+            const d = j.detalle[0];
+            erpPintarFila(f, d);
+            acum.procesados++;
+            if (d.estado === 'error') acum.errores++;
+            else if (d.estado === 'sin_match') acum.sin_match++;
+            else acum.completos++;
+            pintarResumen();
+            terminado = j.terminado;
+        }
+    } catch (e) {
+        fallo = true;
+        erpMsg('erp-lote-msg', 'Error de conexión: ' + e.message, 'error');
     } finally {
         btn.disabled = false;
+        const estadoFinal = fallo ? 'Se detuvo por un error.'
+            : terminado ? 'Sincronización terminada.'
+            : 'Detenido. El avance quedó guardado; "Sincronizar todo" retoma desde el último producto.';
+        document.getElementById('erp-modal-resumen').textContent = pintarResumenTexto(acum) + ' · ' + estadoFinal;
+        document.getElementById('erp-modal-detener').disabled = true;
+        document.getElementById('erp-modal-cerrar').disabled = false;
     }
+}
+function pintarResumenTexto(acum) {
+    return `Procesados: ${acum.procesados} · completos: ${acum.completos} · sin match: ${acum.sin_match} · errores: ${acum.errores}`;
 }
 function erpDetener() { erpDetenerFlag = true; }
 

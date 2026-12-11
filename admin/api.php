@@ -403,8 +403,10 @@ try {
             if (empty($cfg['erp_sync_url']) || empty($cfg['erp_sync_token'])) {
                 echo json_encode(['success' => false, 'error' => 'Guarda primero la URL y el token del ERP.']); break;
             }
+            $body   = json_decode(file_get_contents('php://input'), true) ?: [];
+            $limite = max(1, min(50, (int) ($body['limite'] ?? 20)));
             try {
-                $r = erpSincronizarStockLote($pdo, TIENDA_ID, $cfg['erp_sync_url'], $cfg['erp_sync_token'], (string) $cfg['erp_sync_almacen'], 20);
+                $r = erpSincronizarStockLote($pdo, TIENDA_ID, $cfg['erp_sync_url'], $cfg['erp_sync_token'], (string) $cfg['erp_sync_almacen'], $limite);
                 $resumen = erpResumenLote($r);
                 if ($r['inicio']) {
                     $pdo->prepare('UPDATE config SET erp_sync_ultimo_at = NOW() WHERE id = ?')->execute([TIENDA_ID]);
