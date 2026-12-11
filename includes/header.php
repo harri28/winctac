@@ -196,10 +196,22 @@ window.addEventListener('DOMContentLoaded', () => {
     const catToggle   = document.getElementById('cat-toggle');
     const catDropdown = document.getElementById('cat-dropdown');
 
+    // En computadora el menú se abre al pasar el cursor; en móvil (sin hover) con el toque.
+    const hoverOk = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    let catHoverTimer = null;
     catToggle.addEventListener('click', (e) => {
         e.stopPropagation();
-        catWrap.classList.toggle('open');
+        if (hoverOk) catWrap.classList.add('open');
+        else catWrap.classList.toggle('open');
     });
+    if (hoverOk) {
+        const abrirCat = () => { clearTimeout(catHoverTimer); catWrap.classList.add('open'); };
+        const cerrarCat = () => { catHoverTimer = setTimeout(() => catWrap.classList.remove('open'), 250); };
+        catToggle.addEventListener('mouseenter', abrirCat);
+        catDropdown.addEventListener('mouseenter', abrirCat);
+        catToggle.addEventListener('mouseleave', cerrarCat);
+        catDropdown.addEventListener('mouseleave', cerrarCat);
+    }
     document.addEventListener('click', (e) => {
         if (!catWrap.contains(e.target)) catWrap.classList.remove('open');
     });

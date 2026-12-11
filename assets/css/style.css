@@ -369,7 +369,7 @@ img { max-width: 100%; display: block; }
     display: flex;
     justify-content: space-between;
     align-items: center;
-    background: #4b4b4f;
+    background: var(--primary);
     color: #fff;
     font-weight: 700;
     font-size: .92rem;
