@@ -64,6 +64,76 @@ function erpBuscarArticulo(string $url, string $token, string $almacen, string $
     return $r['data'];
 }
 
+// Devuelve el id de la categoría del ERP, creándola o actualizándola si hace falta.
+// Se busca primero por código del ERP; si no existe, por nombre (y se adopta);
+// si tampoco, se crea. Siempre manda el ERP: si cambia el nombre, se actualiza.
+function erpCategoriaId(PDO $pdo, int $tiendaId, string $codigo, string $nombre, array &$cache): int {
+    $clave = 'c:' . $codigo;
+    if (isset($cache[$clave])) return $cache[$clave];
+
+    $porCodigo = $pdo->prepare('SELECT id, nombre FROM categorias WHERE tienda_id = ? AND codigo_erp = ?');
+    $porCodigo->execute([$tiendaId, $codigo]);
+    if ($fila = $porCodigo->fetch()) {
+        if ($fila['nombre'] !== $nombre) {
+            // Solo renombramos si el nombre nuevo no choca con otra categoría de la tienda.
+            $pdo->prepare('UPDATE categorias SET nombre = ? WHERE id = ? AND tienda_id = ?
+                AND NOT EXISTS (SELECT 1 FROM categorias o WHERE o.tienda_id = ? AND LOWER(o.nombre) = LOWER(?) AND o.id <> ?)')
+                ->execute([$nombre, $fila['id'], $tiendaId, $tiendaId, $nombre, $fila['id']]);
+        }
+        return $cache[$clave] = (int) $fila['id'];
+    }
+
+    $porNombre = $pdo->prepare('SELECT id FROM categorias WHERE tienda_id = ? AND LOWER(nombre) = LOWER(?) ORDER BY id LIMIT 1');
+    $porNombre->execute([$tiendaId, $nombre]);
+    if ($id = $porNombre->fetchColumn()) {
+        // Categoría existente con el mismo nombre: la adoptamos con el código del ERP.
+        $pdo->prepare('UPDATE categorias SET codigo_erp = ? WHERE id = ? AND codigo_erp IS NULL')->execute([$codigo, $id]);
+        return $cache[$clave] = (int) $id;
+    }
+
+    $ins = $pdo->prepare('INSERT INTO categorias (tienda_id, nombre, codigo_erp, activo) VALUES (?, ?, ?, TRUE) RETURNING id');
+    $ins->execute([$tiendaId, $nombre, $codigo]);
+    return $cache[$clave] = (int) $ins->fetchColumn();
+}
+
+// Igual que erpCategoriaId, pero las subcategorías cuelgan de una categoría.
+function erpSubcategoriaId(PDO $pdo, int $tiendaId, int $categoriaId, string $codigo, string $nombre, array &$cache): int {
+    $clave = 's:' . $codigo;
+    if (isset($cache[$clave])) return $cache[$clave];
+
+    $porCodigo = $pdo->prepare('SELECT id FROM subcategorias WHERE tienda_id = ? AND codigo_erp = ?');
+    $porCodigo->execute([$tiendaId, $codigo]);
+    if ($id = $porCodigo->fetchColumn()) {
+        $pdo->prepare('UPDATE subcategorias SET categoria_id = ?, nombre = ? WHERE id = ?')->execute([$categoriaId, $nombre, $id]);
+        return $cache[$clave] = (int) $id;
+    }
+
+    $porNombre = $pdo->prepare('SELECT id FROM subcategorias WHERE tienda_id = ? AND categoria_id = ? AND LOWER(nombre) = LOWER(?) AND codigo_erp IS NULL ORDER BY id LIMIT 1');
+    $porNombre->execute([$tiendaId, $categoriaId, $nombre]);
+    if ($id = $porNombre->fetchColumn()) {
+        $pdo->prepare('UPDATE subcategorias SET codigo_erp = ? WHERE id = ?')->execute([$codigo, $id]);
+        return $cache[$clave] = (int) $id;
+    }
+
+    $ins = $pdo->prepare('INSERT INTO subcategorias (tienda_id, categoria_id, nombre, codigo_erp, activo) VALUES (?, ?, ?, ?, TRUE) RETURNING id');
+    $ins->execute([$tiendaId, $categoriaId, $nombre, $codigo]);
+    return $cache[$clave] = (int) $ins->fetchColumn();
+}
+
+// Clasificación (categoría y subcategoría) de un artículo del ERP.
+// Devuelve [categoria_id, subcategoria_id] o [null, null] si el ERP no la trae.
+function erpClasificar(PDO $pdo, int $tiendaId, array $it, array &$cache): array {
+    $codCat = trim((string) ($it['CodigoCategoria'] ?? ''));
+    $nomCat = trim((string) ($it['Categoria'] ?? ''));
+    if ($codCat === '' || $nomCat === '') return [null, null];
+    $catId = erpCategoriaId($pdo, $tiendaId, $codCat, $nomCat, $cache);
+
+    $codSub = trim((string) ($it['CodigoSubCategoria'] ?? ''));
+    $nomSub = trim((string) ($it['SubCategoria'] ?? ''));
+    $subId  = ($codSub !== '' && $nomSub !== '') ? erpSubcategoriaId($pdo, $tiendaId, $catId, $codSub, $nomSub, $cache) : null;
+    return [$catId, $subId];
+}
+
 // Procesa el siguiente lote de productos activos de la tienda (desde el cursor).
 // Devuelve el resumen del lote y si la corrida terminó.
 // Si el ERP falla 20 veces seguidas, lanza excepción y no avanza el cursor.
@@ -91,6 +161,10 @@ function erpSincronizarStockLote(PDO $pdo, int $tiendaId, string $url, string $t
 
     $upd = $pdo->prepare('UPDATE productos SET stock = ?, updated_at = NOW()
         WHERE id = ? AND tienda_id = ? AND stock IS DISTINCT FROM ?');
+    $updClas = $pdo->prepare('UPDATE productos SET stock = ?, categoria_id = ?, subcategoria_id = ?, updated_at = NOW()
+        WHERE id = ? AND tienda_id = ?
+          AND (stock IS DISTINCT FROM ? OR categoria_id IS DISTINCT FROM ? OR subcategoria_id IS DISTINCT FROM ?)');
+    $cacheClas = [];
     $consecutivos = 0;
     $ultimoId = $cursor;
 
@@ -107,18 +181,28 @@ function erpSincronizarStockLote(PDO $pdo, int $tiendaId, string $url, string $t
         $consecutivos = 0;
 
         $stock = null;
+        $match = null;
         $buscado = strtoupper(trim((string) $p['codigo']));
         foreach ($items as $it) {
             if (strtoupper(trim((string) ($it['CodigoArticulo'] ?? ''))) === $buscado) {
                 $stock = max(0, (int) floor((float) ($it['Stock'] ?? 0)));
+                $match = $it;
                 break;
             }
         }
         if ($stock === null) { $res['sin_match']++; continue; }
 
-        $upd->execute([$stock, (int) $p['id'], $tiendaId, $stock]);
-        if ($upd->rowCount() > 0) $res['actualizados']++;
-        else                      $res['sin_cambio']++;
+        [$catId, $subId] = erpClasificar($pdo, $tiendaId, $match, $cacheClas);
+        if ($catId === null) {
+            // El ERP no trajo categoría: solo se actualiza el stock.
+            $upd->execute([$stock, (int) $p['id'], $tiendaId, $stock]);
+            $cambio = $upd->rowCount();
+        } else {
+            $updClas->execute([$stock, $catId, $subId, (int) $p['id'], $tiendaId, $stock, $catId, $subId]);
+            $cambio = $updClas->rowCount();
+        }
+        if ($cambio > 0) $res['actualizados']++;
+        else             $res['sin_cambio']++;
     }
 
     $pdo->prepare('UPDATE config SET erp_sync_cursor = ? WHERE id = ?')->execute([$ultimoId, $tiendaId]);

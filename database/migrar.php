@@ -519,6 +519,21 @@ $migraciones = [
     'config_erp_sync_ultimo_at'    => "ALTER TABLE config ADD COLUMN IF NOT EXISTS erp_sync_ultimo_at TIMESTAMP DEFAULT NULL",
     'config_erp_sync_resultado'    => "ALTER TABLE config ADD COLUMN IF NOT EXISTS erp_sync_ultimo_resultado TEXT NOT NULL DEFAULT ''",
     'config_erp_sync_cursor'       => "ALTER TABLE config ADD COLUMN IF NOT EXISTS erp_sync_cursor INTEGER NOT NULL DEFAULT 0",
+
+    // Clasificación desde el ERP: categorías y subcategorías con su código del ERP.
+    'categorias_codigo_erp'        => "ALTER TABLE categorias ADD COLUMN IF NOT EXISTS codigo_erp VARCHAR(50) DEFAULT NULL",
+    'categorias_codigo_erp_idx'    => "CREATE UNIQUE INDEX IF NOT EXISTS categorias_tienda_codigo_erp_idx ON categorias (tienda_id, codigo_erp) WHERE codigo_erp IS NOT NULL",
+    'subcategorias_table'          => "CREATE TABLE IF NOT EXISTS subcategorias (
+        id SERIAL PRIMARY KEY,
+        tienda_id INTEGER NOT NULL REFERENCES tiendas(id),
+        categoria_id INTEGER NOT NULL REFERENCES categorias(id) ON DELETE CASCADE,
+        nombre VARCHAR(150) NOT NULL,
+        codigo_erp VARCHAR(50) DEFAULT NULL,
+        activo BOOLEAN DEFAULT TRUE,
+        created_at TIMESTAMP DEFAULT NOW()
+    )",
+    'subcategorias_codigo_erp_idx' => "CREATE UNIQUE INDEX IF NOT EXISTS subcategorias_tienda_codigo_erp_idx ON subcategorias (tienda_id, codigo_erp) WHERE codigo_erp IS NOT NULL",
+    'productos_subcategoria_id'    => "ALTER TABLE productos ADD COLUMN IF NOT EXISTS subcategoria_id INTEGER DEFAULT NULL REFERENCES subcategorias(id) ON DELETE SET NULL",
 ];
 
 foreach ($migraciones as $nombre => $sql) {
