@@ -276,7 +276,8 @@ function erpMsg(id, texto, tipo) {
 }
 function erpTabla(items) {
     const cols = [['CodigoArticulo', 'Código'], ['Descripcion', 'Descripción'], ['Marca', 'Marca'],
-                  ['UM', 'UM'], ['PrecioLista', 'Precio lista'], ['Stock', 'Stock']];
+                  ['UM', 'UM'], ['Categoria', 'Categoría'], ['SubCategoria', 'Subcategoría'],
+                  ['PrecioLista', 'Precio lista'], ['Stock', 'Stock']];
     const t = document.createElement('table');
     t.className = 'data-table';
     const cabecera = t.createTHead().insertRow();
