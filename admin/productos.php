@@ -217,7 +217,7 @@ function paginaUrl(int $n, string $buscar, string $cat, string $estado): string 
 <div class="card" style="max-width:720px;margin-top:20px">
     <div class="card-title"><i class="fas fa-arrows-rotate"></i> Sincronización automática desde el ERP</div>
     <p style="color:var(--text-muted);font-size:.85rem;margin-bottom:16px">
-        Tu tienda consulta periódicamente la API del ERP para actualizar stock y precios de los productos cuyo código coincide.
+        Tu tienda consulta periódicamente la API del ERP para actualizar el stock de los productos cuyo código coincide.
         El cron del servidor dispara la sincronización; este formulario define cada cuánto y con qué credenciales.
     </p>
 
@@ -227,9 +227,9 @@ function paginaUrl(int $n, string $buscar, string $cat, string $estado): string 
 
         <div class="form-group">
             <label class="form-label">URL del endpoint del ERP</label>
-            <input type="url" name="sync_url" class="form-control" placeholder="https://pruebas.wintacsac.com/api/prueba/articulos/listar"
+            <input type="url" name="sync_url" id="sync-url" class="form-control" placeholder="https://pruebas.wintacsac.com/api/prueba/articulos/buscar"
                    value="<?= htmlspecialchars($syncCfg['erp_sync_url']) ?>" style="font-family:monospace">
-            <div class="form-hint">URL base a la que el cron le va a pegar. Sin query strings dinámicos — esos los arma el script de sincronización.</div>
+            <div class="form-hint">Endpoint de búsqueda de artículos (termina en <code>/articulos/buscar</code>). La sincronización agrega <code>descripcion</code>, <code>codigoAlmacen</code> y <code>limite</code>.</div>
         </div>
 
         <div class="form-group">
@@ -245,7 +245,7 @@ function paginaUrl(int $n, string $buscar, string $cat, string $estado): string 
         <div style="display:flex;gap:12px;flex-wrap:wrap">
             <div class="form-group" style="flex:1;min-width:180px">
                 <label class="form-label">Código de almacén</label>
-                <input type="text" name="sync_almacen" class="form-control" placeholder="1007070001" maxlength="50"
+                <input type="text" name="sync_almacen" id="sync-almacen" class="form-control" placeholder="1007070001" maxlength="50"
                        value="<?= htmlspecialchars($syncCfg['erp_sync_almacen']) ?>">
                 <div class="form-hint">Se envía como parámetro <code>codigoAlmacen</code>.</div>
             </div>
@@ -279,7 +279,134 @@ function paginaUrl(int $n, string $buscar, string $cat, string $estado): string 
     </div>
 </div>
 
+<!-- Card 3: Prueba manual del ERP y sincronización de stock con botones -->
+<div class="card" style="max-width:720px;margin-top:20px">
+    <div class="card-title"><i class="fas fa-flask"></i> Prueba y sincronización manual</div>
+    <p style="color:var(--text-muted);font-size:.85rem;margin-bottom:16px">
+        La consulta de prueba usa la URL, el token y el almacén del formulario de arriba, así que puedes probar antes de guardar.
+        Los botones de sincronización usan la configuración <strong>guardada</strong>.
+    </p>
+
+    <div class="form-group">
+        <label class="form-label">Descripción a consultar</label>
+        <div style="display:flex;gap:6px">
+            <input type="text" id="erp-desc" class="form-control" maxlength="200" placeholder="Ej: ACEITE BABY JOHNSONS 100 ML">
+            <button type="button" class="btn btn-secondary" onclick="erpConsultar(this)" style="white-space:nowrap">
+                <i class="fas fa-magnifying-glass"></i> Consultar ERP
+            </button>
+        </div>
+        <div class="form-hint">Debe ser la descripción exacta del producto: el ERP no busca por código.</div>
+    </div>
+    <div id="erp-consulta-msg" style="font-size:.85rem;margin-bottom:8px"></div>
+    <div id="erp-consulta-resultado" style="overflow:auto"></div>
+
+    <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border)">
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button type="button" class="btn btn-primary" onclick="erpLote(this)" style="font-size:.83rem">
+                <i class="fas fa-rotate"></i> Sincronizar siguiente lote (20)
+            </button>
+            <button type="button" class="btn btn-primary" onclick="erpSincronizarTodo(this)" style="font-size:.83rem">
+                <i class="fas fa-arrows-rotate"></i> Sincronizar todo el stock
+            </button>
+            <button type="button" class="btn btn-secondary" onclick="erpDetener()" style="font-size:.83rem">
+                <i class="fas fa-stop"></i> Detener
+            </button>
+        </div>
+        <div id="erp-lote-msg" style="font-size:.85rem;color:var(--text-muted);margin-top:10px"></div>
+        <div class="form-hint" style="margin-top:6px">Cada lote de 20 productos tarda entre 20 y 60 segundos. "Sincronizar todo" puede durar horas con el catálogo completo.</div>
+    </div>
+</div>
+
 <script>
+let erpDetenerFlag = false;
+
+function erpCampos() {
+    return {
+        url:    document.getElementById('sync-url').value.trim(),
+        token:  document.getElementById('sync-token').value.trim(),
+        almacen: document.getElementById('sync-almacen').value.trim(),
+    };
+}
+function erpMsg(id, texto, tipo) {
+    const el = document.getElementById(id);
+    el.textContent = texto;
+    el.style.color = tipo === 'error' ? 'var(--danger)' : (tipo === 'ok' ? '#166534' : 'var(--text-muted)');
+}
+function erpTabla(items) {
+    const cols = [['CodigoArticulo', 'Código'], ['Descripcion', 'Descripción'], ['Marca', 'Marca'],
+                  ['UM', 'UM'], ['PrecioLista', 'Precio lista'], ['Stock', 'Stock']];
+    const t = document.createElement('table');
+    t.className = 'data-table';
+    const cabecera = t.createTHead().insertRow();
+    cols.forEach(([, etiqueta]) => {
+        const th = document.createElement('th');
+        th.textContent = etiqueta;
+        cabecera.appendChild(th);
+    });
+    const cuerpo = t.createTBody();
+    items.forEach(it => {
+        const fila = cuerpo.insertRow();
+        cols.forEach(([clave]) => { fila.insertCell().textContent = it[clave] ?? ''; });
+    });
+    return t;
+}
+async function erpConsultar(btn) {
+    const desc = document.getElementById('erp-desc').value.trim();
+    const cont = document.getElementById('erp-consulta-resultado');
+    cont.replaceChildren();
+    if (!desc) { erpMsg('erp-consulta-msg', 'Escribe una descripción.', 'error'); return; }
+
+    btn.disabled = true;
+    erpMsg('erp-consulta-msg', 'Consultando el ERP…', 'info');
+    try {
+        const r = await fetch('api.php?action=erp_consultar', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ descripcion: desc, ...erpCampos() }),
+        });
+        const j = await r.json();
+        if (!j.success) { erpMsg('erp-consulta-msg', j.error, 'error'); return; }
+        erpMsg('erp-consulta-msg', j.data.length + ' resultado(s).', 'ok');
+        if (j.data.length) cont.appendChild(erpTabla(j.data));
+    } catch (e) {
+        erpMsg('erp-consulta-msg', 'No se pudo consultar: ' + e.message, 'error');
+    } finally {
+        btn.disabled = false;
+    }
+}
+async function erpPedirLote() {
+    const r = await fetch('api.php?action=erp_sincronizar_lote', { method: 'POST' });
+    const j = await r.json();
+    if (!j.success) { erpMsg('erp-lote-msg', j.error, 'error'); return null; }
+    erpMsg('erp-lote-msg',
+        'Lote: ' + j.resumen + '. ' + (j.terminado ? 'Sincronización terminada.' : 'Pendientes: ' + j.pendientes + '.'),
+        j.terminado ? 'ok' : 'info');
+    return j;
+}
+async function erpLote(btn) {
+    btn.disabled = true;
+    try { await erpPedirLote(); } finally { btn.disabled = false; }
+}
+async function erpSincronizarTodo(btn) {
+    erpDetenerFlag = false;
+    btn.disabled = true;
+    try {
+        let j;
+        do {
+            j = await erpPedirLote();
+            if (!j) break;                       // error: ya se mostró el mensaje
+            if (j.terminado) break;
+            if (erpDetenerFlag) {
+                erpMsg('erp-lote-msg', 'Detenido. El avance quedó guardado; "Sincronizar todo" retoma desde el último producto.', 'info');
+                break;
+            }
+        } while (true);
+    } finally {
+        btn.disabled = false;
+    }
+}
+function erpDetener() { erpDetenerFlag = true; }
+
 function toggleVerCampo(id, btn) {
     const el = document.getElementById(id);
     el.type = el.type === 'password' ? 'text' : 'password';

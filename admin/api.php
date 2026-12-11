@@ -370,6 +370,52 @@ try {
             echo json_encode(['success' => true, 'cliente' => $cliente, 'pedidos' => $p->fetchAll()]);
             break;
 
+        // ── INTEGRACIÓN ERP (pestaña Configurar Api) ─────────
+        case 'erp_consultar': {
+            // Prueba manual: usa los valores del formulario (aún sin guardar).
+            require_once __DIR__ . '/../includes/erp_stock.php';
+            $body   = json_decode(file_get_contents('php://input'), true) ?: [];
+            $desc   = trim((string) ($body['descripcion'] ?? ''));
+            $url    = trim((string) ($body['url'] ?? ''));
+            $token  = trim((string) ($body['token'] ?? ''));
+            $almac  = trim((string) ($body['almacen'] ?? ''));
+            if ($desc === '' || mb_strlen($desc) > 200) { echo json_encode(['success' => false, 'error' => 'La descripción debe tener entre 1 y 200 caracteres.']); break; }
+            if (!filter_var($url, FILTER_VALIDATE_URL)) { echo json_encode(['success' => false, 'error' => 'La URL del ERP no es válida.']); break; }
+            if ($token === '')                         { echo json_encode(['success' => false, 'error' => 'Falta el token del ERP.']); break; }
+            try {
+                $items = erpBuscarArticulo($url, $token, $almac, $desc);
+                echo json_encode(['success' => true, 'data' => $items]);
+            } catch (RuntimeException $e) {
+                echo json_encode(['success' => false, 'error' => $e->getMessage()]);
+            }
+            break;
+        }
+
+        case 'erp_sincronizar_lote': {
+            // Un lote manual de productos (usa la config guardada). El JS repite hasta terminado.
+            require_once __DIR__ . '/../includes/erp_stock.php';
+            set_time_limit(0);
+            $cfg = $pdo->prepare('SELECT erp_sync_url, erp_sync_token, erp_sync_almacen FROM config WHERE id = ?');
+            $cfg->execute([TIENDA_ID]);
+            $cfg = $cfg->fetch() ?: [];
+            if (empty($cfg['erp_sync_url']) || empty($cfg['erp_sync_token'])) {
+                echo json_encode(['success' => false, 'error' => 'Guarda primero la URL y el token del ERP.']); break;
+            }
+            try {
+                $r = erpSincronizarStockLote($pdo, TIENDA_ID, $cfg['erp_sync_url'], $cfg['erp_sync_token'], (string) $cfg['erp_sync_almacen'], 20);
+                $resumen = erpResumenLote($r);
+                if ($r['inicio']) {
+                    $pdo->prepare('UPDATE config SET erp_sync_ultimo_at = NOW() WHERE id = ?')->execute([TIENDA_ID]);
+                }
+                $pdo->prepare('UPDATE config SET erp_sync_ultimo_resultado = ? WHERE id = ?')
+                    ->execute([mb_substr('manual · ' . $resumen, 0, 500), TIENDA_ID]);
+                echo json_encode(['success' => true] + $r + ['resumen' => $resumen]);
+            } catch (RuntimeException $e) {
+                echo json_encode(['success' => false, 'error' => $e->getMessage()]);
+            }
+            break;
+        }
+
         default:
             echo json_encode(['success' => false, 'error' => 'Acción no válida']);
     }

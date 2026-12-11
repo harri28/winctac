@@ -518,6 +518,7 @@ $migraciones = [
     'config_erp_sync_activo'       => "ALTER TABLE config ADD COLUMN IF NOT EXISTS erp_sync_activo BOOLEAN NOT NULL DEFAULT FALSE",
     'config_erp_sync_ultimo_at'    => "ALTER TABLE config ADD COLUMN IF NOT EXISTS erp_sync_ultimo_at TIMESTAMP DEFAULT NULL",
     'config_erp_sync_resultado'    => "ALTER TABLE config ADD COLUMN IF NOT EXISTS erp_sync_ultimo_resultado TEXT NOT NULL DEFAULT ''",
+    'config_erp_sync_cursor'       => "ALTER TABLE config ADD COLUMN IF NOT EXISTS erp_sync_cursor INTEGER NOT NULL DEFAULT 0",
 ];
 
 foreach ($migraciones as $nombre => $sql) {
