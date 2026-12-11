@@ -1,23 +1,37 @@
 <?php
-$pageTitle   = 'Catálogo';
-$metaDescription = 'Catálogo virtual: productos organizados por categoría, con precios y fotografías.';
-$currentPage = 'catalogo';
-require_once __DIR__ . '/includes/header.php';
+require_once __DIR__ . '/config/app.php';
+require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/includes/catalogo_publico.php';
 
-// Primera página del catálogo renderizada en el servidor (para que los buscadores
-// vean los productos y sus enlaces sin ejecutar JavaScript). Si la URL trae ?page=,
-// el JavaScript carga la página pedida como antes.
-$ssr = null;
-if (empty($_GET['page'])) {
+// SEO por categoría: cada categoría tiene su propio título, descripción y URL canónica.
+// Las búsquedas (?q=) no se indexan.
+$shopNombre = getShopConfig()['nombre_tienda'] ?? 'Mi Tienda Online';
+$catSel     = (string) ($_GET['categoria'] ?? '');
+$catNombre  = '';
+if ($catSel !== '' && $catSel !== 'all' && ctype_digit($catSel)) {
+    $cs = getDB()->prepare('SELECT nombre FROM categorias WHERE id = ? AND tienda_id = ? AND activo = TRUE');
+    $cs->execute([(int) $catSel, TIENDA_ID]);
+    $catNombre = (string) $cs->fetchColumn();
+}
+$pageTitle = $catNombre !== '' ? 'Productos de ' . $catNombre : 'Catálogo';
+$metaDescription = $catNombre !== ''
+    ? 'Productos de ' . $catNombre . ' en ' . $shopNombre . ': precios y disponibilidad.'
+    : 'Catálogo virtual de ' . $shopNombre . ': productos organizados por categoría, con precios y fotografías.';
+$pagina   = max(1, (int) ($_GET['page'] ?? 1));
+$busqueda = trim((string) ($_GET['q'] ?? ''));
+$catUrl   = $catNombre !== '' ? (string) (int) $catSel : '';
+// Cada página tiene su propia canónica (categoría y página); las búsquedas no se indexan.
+$canonicalUrl = catalogoUrlPagina($pagina, $catUrl, '');
+$noindex      = $busqueda !== '';
+
+// Página del catálogo renderizada en el servidor (los buscadores ven productos,
+// enlaces y paginación sin ejecutar JavaScript). El JavaScript la vuelve a dibujar al cargar.
+$consultarPagina = function (int $pag) use ($catUrl, $busqueda): array {
     $r = obtenerCatalogoPaginado(getDB(), [
-        'page'         => 1,
-        'per_page'     => 48,
-        'sort'         => 'nombre',
-        'categoria_id' => (string) ($_GET['categoria'] ?? ''),
-        'q'            => (string) ($_GET['q'] ?? ''),
+        'page' => $pag, 'per_page' => 48, 'sort' => 'nombre', 'categoria_id' => $catUrl, 'q' => $busqueda,
     ]);
-    $ssr = [
+    return [
+        'page'        => $r['page'],
         'total'       => $r['total'],
         'total_pages' => $r['total_pages'],
         'data'        => array_map(fn ($p) => [
@@ -25,7 +39,19 @@ if (empty($_GET['page'])) {
             'stock' => (int) $p['stock'], 'imagen' => $p['imagen'], 'categoria' => $p['categoria'],
         ], $r['data']),
     ];
+};
+$ssr = $consultarPagina($pagina);
+
+// Página fuera de rango: no se indexa y apunta a la primera página.
+if ($pagina > max(1, (int) $ssr['total_pages'])) {
+    $pagina = 1;
+    $canonicalUrl = catalogoUrlPagina(1, $catUrl, '');
+    $noindex = true;
+    $ssr = $consultarPagina(1);
 }
+if ($pagina > 1) $pageTitle .= ' - Página ' . $pagina;
+$currentPage = 'catalogo';
+require_once __DIR__ . '/includes/header.php';
 $ssrMostrarStock = !empty(getShopConfig()['mostrar_stock']);
 $ssrCarrito      = carritoActivo();
 ?>
@@ -43,9 +69,18 @@ $ssrCarrito      = carritoActivo();
         <div id="products-container">
             <?php if ($ssr !== null): ?>
                 <?php if ($ssr['data']): ?>
+                <script type="application/ld+json"><?= json_encode([
+                    '@context'        => 'https://schema.org',
+                    '@type'           => 'ItemList',
+                    'itemListElement' => array_map(fn ($p, $i) => [
+                        '@type' => 'ListItem', 'position' => $i + 1,
+                        'url'   => urlProducto($p['id'], $p['nombre']), 'name' => $p['nombre'],
+                    ], $ssr['data'], array_keys($ssr['data'])),
+                ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
                 <div class="products-grid">
                     <?php foreach ($ssr['data'] as $sp): echo catalogoCardHTML($sp, $ssrMostrarStock, $ssrCarrito); endforeach; ?>
                 </div>
+                <?= catalogoPaginacionHTML($ssr['page'], $ssr['total_pages'], $catUrl, $busqueda) ?>
                 <?php else: ?>
                 <div class="empty-state"><i class="fas fa-box-open"></i><h3>Sin productos</h3><p>No se encontraron productos con los filtros seleccionados.</p></div>
                 <?php endif; ?>
@@ -205,25 +240,35 @@ function paginacionHTML(totalPaginas) {
         }
     }
 
+    // Enlaces reales (href) a cada página; el clic se maneja con JavaScript.
     const botones = paginas.map(p => p === '...'
         ? `<span class="page-ellipsis">…</span>`
-        : `<button class="page-btn ${p === paginaActual ? 'active' : ''}" onclick="irAPagina(${p})">${p}</button>`
+        : `<a class="page-btn ${p === paginaActual ? 'active' : ''}" href="${urlPagina(p)}" onclick="irAPagina(${p}); return false;">${p}</a>`
     ).join('');
 
-    return `
-    <div class="pagination">
-        <button class="page-btn page-nav" onclick="irAPagina(${paginaActual - 1})" ${paginaActual === 1 ? 'disabled' : ''}>
-            <i class="fas fa-chevron-left"></i>
-        </button>
-        ${botones}
-        <button class="page-btn page-nav" onclick="irAPagina(${paginaActual + 1})" ${paginaActual === totalPaginas ? 'disabled' : ''}>
-            <i class="fas fa-chevron-right"></i>
-        </button>
-    </div>`;
+    const prev = paginaActual > 1
+        ? `<a class="page-btn page-nav" href="${urlPagina(paginaActual - 1)}" rel="prev" onclick="irAPagina(${paginaActual - 1}); return false;"><i class="fas fa-chevron-left"></i></a>`
+        : `<span class="page-btn page-nav" aria-disabled="true"><i class="fas fa-chevron-left"></i></span>`;
+    const next = paginaActual < totalPaginas
+        ? `<a class="page-btn page-nav" href="${urlPagina(paginaActual + 1)}" rel="next" onclick="irAPagina(${paginaActual + 1}); return false;"><i class="fas fa-chevron-right"></i></a>`
+        : `<span class="page-btn page-nav" aria-disabled="true"><i class="fas fa-chevron-right"></i></span>`;
+
+    return `<div class="pagination">${prev}${botones}${next}</div>`;
+}
+
+// URL de una página del catálogo, con la misma forma que catalogoUrlPagina() en PHP.
+function urlPagina(n) {
+    const p = new URLSearchParams();
+    if (categoriaActiva && categoriaActiva !== 'all') p.set('categoria', categoriaActiva);
+    if (busquedaActual) p.set('q', busquedaActual);
+    if (n > 1) p.set('page', n);
+    const qs = p.toString();
+    return window.BASE_URL + '/catalogo' + (qs ? '?' + qs : '');
 }
 
 function irAPagina(n) {
     paginaActual = n;
+    history.pushState({ pagina: n }, '', urlPagina(n));
     cargarProductos();
     document.getElementById('section-title').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -294,6 +339,7 @@ function agregarAlCarrito(id) {
 if (window.PRODUCTOS_SSR) {
     productosPagina = window.PRODUCTOS_SSR.data;
     totalPaginas    = Math.max(1, window.PRODUCTOS_SSR.total_pages || 1);
+    paginaActual    = window.PRODUCTOS_SSR.page || 1;
     renderProductos(window.PRODUCTOS_SSR.total);
 } else {
     cargarProductos();

@@ -33,6 +33,20 @@ try {
     // Sin productos (o sin columna updated_at): el sitemap sigue con las páginas fijas
 }
 
+// Cada categoría activa con productos tiene su propia URL del catálogo (?categoria=ID).
+try {
+    $cats = getDB()->prepare('SELECT c.id FROM categorias c
+        WHERE c.activo = TRUE AND c.tienda_id = ?
+          AND EXISTS (SELECT 1 FROM productos p WHERE p.categoria_id = c.id AND p.activo = TRUE AND p.tienda_id = c.tienda_id)
+        ORDER BY c.id');
+    $cats->execute([TIENDA_ID]);
+    foreach ($cats as $c) {
+        $urls[] = ['loc' => BASE_URL . '/catalogo?categoria=' . (int) $c['id'], 'priority' => '0.8', 'changefreq' => 'weekly'];
+    }
+} catch (PDOException $e) {
+    // Sin categorías: el sitemap sigue con las demás URLs
+}
+
 header('Content-Type: application/xml; charset=UTF-8');
 echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
 echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";

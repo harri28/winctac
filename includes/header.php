@@ -54,6 +54,9 @@ $navItems[] = ['contacto',             BASE_URL . '/contacto',             'Cont
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= htmlspecialchars($fullTitle) ?></title>
     <link rel="canonical" href="<?= htmlspecialchars($canonicalUrl) ?>">
+    <?php if (!empty($noindex)): ?>
+    <meta name="robots" content="noindex, follow">
+    <?php endif; ?>
     <?php if ($faviconOk): ?>
     <link rel="icon" type="<?= $faviconType ?>" href="<?= UPLOADS_URL ?>/<?= htmlspecialchars($cfg['logo_path']) ?>">
     <?php endif; ?>

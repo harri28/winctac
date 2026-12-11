@@ -113,3 +113,39 @@ function catalogoCardHTML(array $p, bool $mostrarStock, bool $carritoActivo): st
          . '<div class="product-footer">' . $footer . '</div>'
          . '</div>';
 }
+
+// URL de una página del catálogo. Cada página tiene su propia URL (?categoria, ?q, ?page).
+function catalogoUrlPagina(int $pagina, string $categoria = '', string $q = ''): string {
+    $p = [];
+    if ($categoria !== '' && $categoria !== 'all') $p['categoria'] = $categoria;
+    if ($q !== '')                                  $p['q'] = $q;
+    if ($pagina > 1)                                $p['page'] = $pagina;
+    return BASE_URL . '/catalogo' . ($p ? '?' . http_build_query($p) : '');
+}
+
+// Paginación con enlaces reales (mismo rango que paginacionHTML() en catalogo.php).
+function catalogoPaginacionHTML(int $actual, int $total, string $categoria = '', string $q = ''): string {
+    if ($total <= 1) return '';
+    $e = fn ($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
+
+    $paginas = [];
+    for ($i = 1; $i <= $total; $i++) {
+        if ($i === 1 || $i === $total || abs($i - $actual) <= 1) $paginas[] = $i;
+        elseif (end($paginas) !== '...') $paginas[] = '...';
+    }
+
+    $botones = '';
+    foreach ($paginas as $n) {
+        $botones .= $n === '...'
+            ? '<span class="page-ellipsis">…</span>'
+            : '<a class="page-btn' . ($n === $actual ? ' active' : '') . '" href="' . $e(catalogoUrlPagina($n, $categoria, $q)) . '" onclick="irAPagina(' . $n . '); return false;">' . $n . '</a>';
+    }
+    $prev = $actual > 1
+        ? '<a class="page-btn page-nav" href="' . $e(catalogoUrlPagina($actual - 1, $categoria, $q)) . '" onclick="irAPagina(' . ($actual - 1) . '); return false;" rel="prev"><i class="fas fa-chevron-left"></i></a>'
+        : '<span class="page-btn page-nav" aria-disabled="true"><i class="fas fa-chevron-left"></i></span>';
+    $next = $actual < $total
+        ? '<a class="page-btn page-nav" href="' . $e(catalogoUrlPagina($actual + 1, $categoria, $q)) . '" onclick="irAPagina(' . ($actual + 1) . '); return false;" rel="next"><i class="fas fa-chevron-right"></i></a>'
+        : '<span class="page-btn page-nav" aria-disabled="true"><i class="fas fa-chevron-right"></i></span>';
+
+    return '<div class="pagination">' . $prev . $botones . $next . '</div>';
+}
