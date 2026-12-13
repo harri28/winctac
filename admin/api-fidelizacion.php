@@ -133,22 +133,27 @@ function fidCampos() {
         token: document.getElementById('fid-token').value.trim(),
     };
 }
-function fidTabla(filas, columnas) {
-    const t = document.createElement('table');
-    t.className = 'data-table';
-    const cab = t.createTHead().insertRow();
-    columnas.forEach(([, etiqueta]) => {
-        const th = document.createElement('th');
-        th.textContent = etiqueta;
-        cab.appendChild(th);
-    });
-    const cuerpo = t.createTBody();
-    filas.forEach(f => {
-        const fila = cuerpo.insertRow();
-        columnas.forEach(([clave]) => {
-            const v = f[clave];
-            fila.insertCell().textContent = (v === null || v === undefined) ? '' : String(v);
+// Muestra lo que devuelve la API tal cual: objeto → clave/valor; lista → una fila por elemento.
+function fidTablaGenerica(datos) {
+    const t = document.createElement("table");
+    t.className = "data-table";
+    const texto = v => (v === null || v === undefined) ? "null" : (typeof v === "object" ? JSON.stringify(v) : String(v));
+    if (!Array.isArray(datos)) {
+        const cuerpo = t.createTBody();
+        Object.entries(datos).forEach(([k, v]) => {
+            const fila = cuerpo.insertRow();
+            fila.insertCell().textContent = k;
+            fila.insertCell().textContent = texto(v);
         });
+        return t;
+    }
+    const claves = [...new Set(datos.flatMap(f => Object.keys(f)))];
+    const cab = t.createTHead().insertRow();
+    claves.forEach(k => { const th = document.createElement("th"); th.textContent = k; cab.appendChild(th); });
+    const cuerpo = t.createTBody();
+    datos.forEach(f => {
+        const fila = cuerpo.insertRow();
+        claves.forEach(k => fila.insertCell().textContent = texto(f[k]));
     });
     return t;
 }
@@ -177,12 +182,9 @@ async function fidValidar(btn) {
     fidMsg('fid-validar-msg', 'Consultando…', 'info');
     const j = await fidLlamar('fid_validar', { dni }, 'fid-validar-msg', btn);
     if (!j) return;
-    if (!j.success) { fidMsg('fid-validar-msg', j.error + ' (HTTP ' + j.http + ' · ' + j.segundos + ' s)', 'error'); return; }
+    if (!j.success) { fidMsg('fid-validar-msg', j.error + (j.http ? ' (HTTP ' + j.http + ' · ' + j.segundos + ' s)' : ''), 'error'); return; }
     fidMsg('fid-validar-msg', 'HTTP ' + j.http + ' · ' + j.segundos + ' s', 'ok');
-    cont.appendChild(fidTabla([j.data], [
-        ['Resultado', 'Resultado'], ['Mensaje', 'Mensaje'], ['CodigoCliente', 'Código de cliente'],
-        ['NombreCompleto', 'Nombre'], ['Correo', 'Correo'],
-    ]));
+    cont.appendChild(fidTablaGenerica(j.data));
 }
 
 async function fidKardex(btn) {
@@ -193,13 +195,9 @@ async function fidKardex(btn) {
     fidMsg('fid-kardex-msg', 'Consultando…', 'info');
     const j = await fidLlamar('fid_kardex', { codigoCliente: codigo }, 'fid-kardex-msg', btn);
     if (!j) return;
-    if (!j.success) { fidMsg('fid-kardex-msg', j.error + ' (HTTP ' + j.http + ' · ' + j.segundos + ' s)', 'error'); return; }
+    if (!j.success) { fidMsg('fid-kardex-msg', j.error + (j.http ? ' (HTTP ' + j.http + ' · ' + j.segundos + ' s)' : ''), 'error'); return; }
     fidMsg('fid-kardex-msg', 'HTTP ' + j.http + ' · ' + j.segundos + ' s · ' + j.data.length + ' movimiento(s).', 'ok');
-    if (j.data.length) cont.appendChild(fidTabla(j.data, [
-        ['IdKardex', 'Id'], ['FechaRegistro', 'Fecha'], ['CodigoConcepto', 'Concepto'], ['CodigoCampaña', 'Campaña'],
-        ['FechaVencimiento', 'Vence'], ['Voucher', 'Voucher'], ['Puntos', 'Puntos'], ['EnDinero', 'En dinero'],
-        ['Consumido', 'Consumido'], ['Saldo', 'Saldo'],
-    ]));
+    if (j.data.length) cont.appendChild(fidTablaGenerica(j.data));
 }
 </script>
 
