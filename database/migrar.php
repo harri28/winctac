@@ -534,6 +534,10 @@ $migraciones = [
     )",
     'subcategorias_codigo_erp_idx' => "CREATE UNIQUE INDEX IF NOT EXISTS subcategorias_tienda_codigo_erp_idx ON subcategorias (tienda_id, codigo_erp) WHERE codigo_erp IS NOT NULL",
     'productos_subcategoria_id'    => "ALTER TABLE productos ADD COLUMN IF NOT EXISTS subcategoria_id INTEGER DEFAULT NULL REFERENCES subcategorias(id) ON DELETE SET NULL",
+
+    // API de fidelización (ERP FOXSOFT): URL base y token de la conexión.
+    'config_fidelizacion_api_url'   => "ALTER TABLE config ADD COLUMN IF NOT EXISTS fidelizacion_api_url TEXT NOT NULL DEFAULT ''",
+    'config_fidelizacion_api_token' => "ALTER TABLE config ADD COLUMN IF NOT EXISTS fidelizacion_api_token TEXT NOT NULL DEFAULT ''",
 ];
 
 foreach ($migraciones as $nombre => $sql) {

@@ -22,6 +22,7 @@ const ADMIN_SECCIONES = [
         'recompensas'    => ['recompensas.php',    'fa-award',         'Beneficios / Recompensas'],
         'cupones'        => ['cupones.php',        'fa-ticket',        'Cupones'],
         'niveles'        => ['niveles.php',        'fa-layer-group',   'Niveles de cliente'],
+        'api_fidelizacion' => ['api-fidelizacion.php', 'fa-plug',        'Configurar Api'],
     ]],
     'configuracion' => ['Configuración', 'fa-cog', [
         'config'            => ['config.php',            'fa-sliders-h',          'Configuración'],
