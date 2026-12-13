@@ -428,7 +428,7 @@ try {
             $url   = trim((string) ($body['url'] ?? ''));
             $token = trim((string) ($body['token'] ?? ''));
             if (!preg_match('/^\d{8}$/', $dni))            { echo json_encode(['success' => false, 'error' => 'El DNI debe tener 8 dígitos.']); break; }
-            if (!filter_var($url, FILTER_VALIDATE_URL))    { echo json_encode(['success' => false, 'error' => 'La URL base no es válida.']); break; }
+            if (!filter_var($url, FILTER_VALIDATE_URL) || !preg_match('#^https?://#i', $url)) { echo json_encode(['success' => false, 'error' => 'La URL base no es válida.']); break; }
             if ($token === '')                             { echo json_encode(['success' => false, 'error' => 'Falta el token de la API.']); break; }
             $r = fidApiLlamar($url, $token, '/api/prueba/puntos/usuarios/validar', ['DNI' => $dni]);
             echo json_encode(['success' => $r['ok'], 'http' => $r['http'], 'segundos' => $r['segundos'], 'error' => $r['error'], 'data' => $r['data']]);
@@ -442,7 +442,7 @@ try {
             $url    = trim((string) ($body['url'] ?? ''));
             $token  = trim((string) ($body['token'] ?? ''));
             if ($codigo === '' || mb_strlen($codigo) > 10) { echo json_encode(['success' => false, 'error' => 'El código de cliente debe tener hasta 10 caracteres.']); break; }
-            if (!filter_var($url, FILTER_VALIDATE_URL))    { echo json_encode(['success' => false, 'error' => 'La URL base no es válida.']); break; }
+            if (!filter_var($url, FILTER_VALIDATE_URL) || !preg_match('#^https?://#i', $url)) { echo json_encode(['success' => false, 'error' => 'La URL base no es válida.']); break; }
             if ($token === '')                             { echo json_encode(['success' => false, 'error' => 'Falta el token de la API.']); break; }
             $r = fidApiLlamar($url, $token, '/api/prueba/puntos/kardex', ['CodigoCliente' => $codigo]);
             // El kardex es una lista; si llega otra forma de JSON, no la mostramos como movimientos.

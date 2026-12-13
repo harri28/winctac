@@ -13,7 +13,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion_fid'] ?? '') === 'g
 
     if ($url === '') {
         setFlashToast('Escribe la URL base de la API de fidelización.', 'error');
-    } elseif (!filter_var($url, FILTER_VALIDATE_URL)) {
+    } elseif (!filter_var($url, FILTER_VALIDATE_URL) || !preg_match('#^https?://#i', $url)) {
         setFlashToast('La URL base no es válida.', 'error');
     } else {
         $pdo->prepare('UPDATE config SET fidelizacion_api_url = ?, fidelizacion_api_token = ?, updated_at = NOW() WHERE id = ?')
