@@ -90,7 +90,7 @@ if (!empty($cfg['puntos_activo']) && clienteLogueado()) {
             <?php if (clienteLogueado()): ?>
             <p>Tienes <strong><?= $puntosSaldo ?> puntos</strong><?= $cuponesActivos ? ' y ' . $cuponesActivos . ' cupón(es) activo(s)' : '' ?> acumulados.</p>
             <?php else: ?>
-            <p>Acumula puntos con tus compras y canjéalos por cupones y premios.</p>
+            <p>Acumula puntos con tus compras en nuestra tienda física y canjéalos en tienda.</p>
             <?php endif; ?>
             <a href="<?= BASE_URL ?>/programa-puntos" class="btn btn-primary btn-lg">
                 <i class="fas fa-arrow-right"></i> Conoce el Club WIN TAC

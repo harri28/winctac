@@ -125,8 +125,8 @@ require_once __DIR__ . '/../includes/header.php';
                 <?php if (!empty($cfg['puntos_activo'])): ?>
                 <div class="alert" style="background:var(--primary-bg);color:var(--text);font-size:.85rem;border-left:4px solid var(--primary)">
                     <i class="fas fa-star" style="color:var(--primary)"></i>
-                    Al registrarte quedas afiliado al <strong>programa de puntos</strong>: ganas puntos en tus compras de la web
-                    y de nuestra tienda física (identificándote con tu DNI) y los canjeas por descuentos.
+                    Al registrarte quedas afiliado al <strong>programa de puntos</strong>: acumulas puntos con tus compras en nuestra
+                    tienda física, identificándote con tu DNI, y los canjeas en tienda.
                 </div>
                 <?php endif; ?>
 
