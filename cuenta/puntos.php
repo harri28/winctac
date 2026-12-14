@@ -42,31 +42,6 @@ $codigoErp  = trim((string) ($clienteRow['codigo_erp'] ?? ''));
 
 $kardex = $codigoErp !== '' ? fidKardex($pdo, $codigoErp) : null;
 
-// Campo del kardex (la API real puede traer el mismo nombre en distinta forma).
-function kardexCampo(array $m, string ...$claves) {
-    foreach ($claves as $k) {
-        if (array_key_exists($k, $m)) return $m[$k];
-    }
-    return null;
-}
-// Fecha de vencimiento: solo la fecha (el ERP la envía con hora 00:00:00).
-function kardexSoloFecha($v): string {
-    if (!$v) return '';
-    $t = strtotime((string) $v);
-    return $t ? date('d/m/Y', $t) : (string) $v;
-}
-// Concepto con nombre legible; si no se conoce, se muestra el código tal cual.
-function kardexConcepto($codigo): string {
-    $conceptos = ['01' => 'Bienvenida'];
-    $codigo = (string) ($codigo ?? '');
-    return $conceptos[$codigo] ?? $codigo;
-}
-function kardexFecha($v) {
-    if (!$v) return '';
-    $t = strtotime((string) $v);
-    return $t ? date('d/m/Y H:i', $t) : (string) $v;
-}
-
 // Aviso del CRM (saldo pendiente de validar): solo el aviso, nunca montos del CRM
 $avisoCrm = crmMensajeCliente($pdo, clienteId());
 ?>
