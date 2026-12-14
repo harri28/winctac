@@ -575,6 +575,13 @@ img { max-width: 100%; display: block; }
     .kardex-tabla td::before { content: attr(data-label); font-weight: 600; color: var(--text-muted); text-align: left; }
 }
 
+/* Tarjeta de bienvenida al programa de puntos (se muestra una vez, después del registro). */
+.bienvenida-fid { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    max-width: 1200px; margin: 14px auto 0; padding: 14px 18px; background: var(--primary-bg);
+    border-left: 4px solid var(--primary); border-radius: var(--radius); font-size: .92rem; color: var(--text); }
+.bienvenida-fid-txt { flex: 1; min-width: 0; }
+.bienvenida-fid-cerrar { background: none; border: none; color: var(--text-muted); font-size: 1.4rem; line-height: 1; cursor: pointer; padding: 0 4px; }
+
 /* Ficha de producto en móvil (320–767 px): la imagen va arriba a todo el ancho y el texto debajo.
    Los anchos fijos de la ficha están en línea, por eso se usa !important. */
 @media (max-width: 767px) {

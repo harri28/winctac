@@ -92,12 +92,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ]);
                 if ($r['ok']) {
                     loginCliente($r['cliente']);
-                    // Banner con el resultado que devuelve el ERP (sin cálculos propios).
-                    if ($erp['codigo'] !== '' && $erp['puntos'] > 0) {
-                        setFlashToast('Tu código de cliente es ' . $erp['codigo'] . ' y ganaste ' . number_format($erp['puntos']) . ' puntos de bienvenida.', 'success');
-                    } else {
-                        setFlashToast('Respuesta vacía del ERP: no se asignaron puntos de bienvenida.', 'info');
-                    }
+                    // Tarjeta de bienvenida con el resultado que devuelve el ERP (sin cálculos propios).
+                    // Va aparte del aviso del CRM para que uno no reemplace al otro.
+                    $_SESSION['bienvenida_fid'] = ['codigo' => $erp['codigo'], 'puntos' => (int) $erp['puntos']];
                     // Solo el aviso: ningún monto ni punto del CRM hasta validar la identidad
                     if ($aviso = crmMensajeCliente($pdo, (int) $r['cliente']['id'])) setFlashToast($aviso, 'info');
                     header('Location: ' . redirectInterno($_GET['redirect'] ?? null));

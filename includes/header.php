@@ -199,6 +199,24 @@ window.addEventListener('DOMContentLoaded', () => {
     </nav>
 </header>
 
+<?php if (!empty($_SESSION['bienvenida_fid'])):
+    $bf = $_SESSION['bienvenida_fid'];
+    unset($_SESSION['bienvenida_fid']); ?>
+<div class="bienvenida-fid" role="status">
+    <div class="bienvenida-fid-txt">
+        <?php if ($bf['puntos'] > 0): ?>
+        <strong>¡Bienvenido al Club WIN TAC!</strong>
+        Tu código de cliente es <strong><?= htmlspecialchars($bf['codigo']) ?></strong>
+        y ganaste <strong><?= number_format($bf['puntos']) ?> puntos</strong> de bienvenida.
+        <?php else: ?>
+        <strong>Respuesta vacía del programa:</strong>
+        no se asignaron puntos de bienvenida. Tu código de cliente es <strong><?= htmlspecialchars($bf['codigo']) ?></strong>.
+        <?php endif; ?>
+    </div>
+    <button type="button" class="bienvenida-fid-cerrar" aria-label="Cerrar" onclick="this.parentElement.remove()">&times;</button>
+</div>
+<?php endif; ?>
+
 <script>
 (function() {
     // ── Menú de categorías (compartido en todas las páginas) ──
