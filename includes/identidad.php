@@ -96,12 +96,21 @@ function clienteRegistrar(PDO $pdo, array $d): array {
     $existeDni->execute([$dni]);
     if ($existeDni->fetch()) return ['ok' => false, 'error' => CLIENTE_ERR_DNI_DUP];
 
+    // Apellidos separados (formulario de registro). Si no vienen, queda el campo único "apellidos".
+    $apPaterno = trim((string) ($d['apellido_paterno'] ?? ''));
+    $apMaterno = trim((string) ($d['apellido_materno'] ?? ''));
+    if ($apPaterno !== '') $apellidos = trim($apPaterno . ' ' . $apMaterno);
+    $fechaNac  = $d['fecha_nacimiento'] ?? null;
+    $codigoErp = $d['codigo_erp'] ?? null;
+
     try {
         $ins = $pdo->prepare('
-            INSERT INTO clientes (nombre, apellidos, dni, email, celular, direccion, distrito, ciudad, password_hash)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *
+            INSERT INTO clientes (nombre, apellidos, dni, email, celular, direccion, distrito, ciudad, password_hash,
+                                  apellido_paterno, apellido_materno, fecha_nacimiento, codigo_erp)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *
         ');
-        $ins->execute([$nombre, $apellidos, $dni, $email, $celular, $direccion, $distrito, $ciudad, password_hash($pass, PASSWORD_DEFAULT)]);
+        $ins->execute([$nombre, $apellidos, $dni, $email, $celular, $direccion, $distrito, $ciudad, password_hash($pass, PASSWORD_DEFAULT),
+                       $apPaterno ?: null, $apMaterno ?: null, $fechaNac ?: null, $codigoErp ?: null]);
         $cliente = $ins->fetch();
     } catch (PDOException $e) {
         $msg = clienteErrorUnico($e);

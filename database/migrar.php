@@ -541,6 +541,13 @@ $migraciones = [
 
     // Google Analytics 4: ID de medición (G-XXXXXXXXXX). Vacío = sin analítica.
     'config_google_analytics_id'    => "ALTER TABLE config ADD COLUMN IF NOT EXISTS google_analytics_id VARCHAR(30) NOT NULL DEFAULT ''",
+
+    // Cliente: apellidos separados, fecha de nacimiento (como la API de fidelización) y código del ERP.
+    'clientes_apellido_paterno'     => "ALTER TABLE clientes ADD COLUMN IF NOT EXISTS apellido_paterno VARCHAR(50) DEFAULT NULL",
+    'clientes_apellido_materno'     => "ALTER TABLE clientes ADD COLUMN IF NOT EXISTS apellido_materno VARCHAR(50) DEFAULT NULL",
+    'clientes_fecha_nacimiento'     => "ALTER TABLE clientes ADD COLUMN IF NOT EXISTS fecha_nacimiento DATE DEFAULT NULL",
+    'clientes_codigo_erp'           => "ALTER TABLE clientes ADD COLUMN IF NOT EXISTS codigo_erp CHAR(10) DEFAULT NULL",
+    'clientes_codigo_erp_idx'       => "CREATE UNIQUE INDEX IF NOT EXISTS clientes_codigo_erp_unico ON clientes (codigo_erp) WHERE codigo_erp IS NOT NULL",
 ];
 
 foreach ($migraciones as $nombre => $sql) {

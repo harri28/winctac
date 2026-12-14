@@ -6,9 +6,9 @@ require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../includes/auth_cliente.php';
 require_once __DIR__ . '/../config/database.php';
 
-require_once __DIR__ . '/../includes/puntos.php';
 require_once __DIR__ . '/../includes/identidad.php';
 require_once __DIR__ . '/../includes/crm.php';   // define crmVincularCliente(): completar DNI vincula con el padrón CRM
+require_once __DIR__ . '/../includes/fidelizacion_api.php';
 
 requireClienteAuth();
 
@@ -33,32 +33,30 @@ require_once __DIR__ . '/../includes/header.php';
 
 $pdo = getDB();
 
-$saldo = $pdo->prepare('SELECT puntos_saldo, dni FROM clientes WHERE id = ?');
-$saldo->execute([clienteId()]);
-$clienteRow = $saldo->fetch();
-$saldo = (int) $clienteRow['puntos_saldo'];
-$clienteDni = trim($clienteRow['dni'] ?? '');
-$cfgPuntos = getShopConfig();
-$porSol = rtrim(rtrim(number_format((float) ($cfgPuntos['puntos_por_sol'] ?? 1), 2), '0'), '.');
+// Solo se muestra lo que devuelve el ERP: los puntos no se calculan aquí.
+$clienteRow = $pdo->prepare('SELECT dni, codigo_erp FROM clientes WHERE id = ?');
+$clienteRow->execute([clienteId()]);
+$clienteRow = $clienteRow->fetch() ?: [];
+$clienteDni = trim((string) ($clienteRow['dni'] ?? ''));
+$codigoErp  = trim((string) ($clienteRow['codigo_erp'] ?? ''));
 
-$recompensas = $pdo->query('SELECT * FROM puntos_recompensas WHERE activo = TRUE ORDER BY costo_puntos ASC')->fetchAll();
+$kardex = $codigoErp !== '' ? fidKardex($pdo, $codigoErp) : null;
 
-$cupones = $pdo->prepare("
-    SELECT *, CASE WHEN estado = 'activo' AND expira_at IS NOT NULL AND expira_at < NOW()
-                   THEN 'vencido' ELSE estado END AS estado_mostrar
-    FROM puntos_cupones WHERE cliente_id = ? ORDER BY created_at DESC
-");
-$cupones->execute([clienteId()]);
-$cupones = $cupones->fetchAll();
+// Campo del kardex (la API real puede traer el mismo nombre en distinta forma).
+function kardexCampo(array $m, string ...$claves) {
+    foreach ($claves as $k) {
+        if (array_key_exists($k, $m)) return $m[$k];
+    }
+    return null;
+}
+function kardexFecha($v) {
+    if (!$v) return '';
+    $t = strtotime((string) $v);
+    return $t ? date('d/m/Y H:i', $t) : (string) $v;
+}
 
-$movimientos = $pdo->prepare('SELECT * FROM puntos_movimientos WHERE cliente_id = ? ORDER BY created_at DESC LIMIT 50');
-$movimientos->execute([clienteId()]);
-$movimientos = $movimientos->fetchAll();
-
-$tipoLabel   = ['ganado' => 'Ganado', 'canjeado' => 'Canjeado', 'revertido' => 'Revertido', 'ajuste_admin' => 'Ajuste', 'saldo_crm' => 'Compras en tienda'];
-// Saldo CRM pendiente de validar: solo el aviso, nunca montos ni puntos del CRM
+// Aviso del CRM (saldo pendiente de validar): solo el aviso, nunca montos del CRM
 $avisoCrm = crmMensajeCliente($pdo, clienteId());
-$estadoLabel = ['activo' => 'Activo', 'usado' => 'Usado', 'vencido' => 'Vencido'];
 ?>
 
 <div class="page-wrapper">
@@ -66,15 +64,6 @@ $estadoLabel = ['activo' => 'Activo', 'usado' => 'Usado', 'vencido' => 'Vencido'
         <div class="section-header" style="margin-bottom:24px">
             <h2 class="section-title"><i class="fas fa-star"></i> Mis Puntos</h2>
             <a href="<?= BASE_URL ?>/cuenta/mis-pedidos" class="btn btn-secondary"><i class="fas fa-list"></i> Mis pedidos</a>
-        </div>
-
-        <div class="card" style="margin-bottom:24px;text-align:center;padding:28px">
-            <div style="font-size:.85rem;color:var(--text-muted);margin-bottom:6px">Tu saldo actual</div>
-            <div style="font-size:2.4rem;font-weight:800;color:var(--primary)"><?= $saldo ?> <span style="font-size:1rem;font-weight:600;color:var(--text-muted)">puntos</span></div>
-            <div style="font-size:.85rem;color:var(--text-muted);margin-top:8px">
-                Ganas <strong><?= $porSol ?> punto(s) por cada S/ 1</strong> en compras confirmadas de la web y en compras de nuestra tienda física<?= $clienteDni ? ' con tu DNI ' . htmlspecialchars($clienteDni) : '' ?>.
-                Canjéalos abajo por cupones de descuento y usa el código en el checkout.
-            </div>
         </div>
 
         <?php if ($avisoCrm): ?>
@@ -98,78 +87,45 @@ $estadoLabel = ['activo' => 'Activo', 'usado' => 'Usado', 'vencido' => 'Vencido'
         </div>
         <?php endif; ?>
 
-        <h3 style="margin-bottom:14px"><i class="fas fa-award"></i> Recompensas disponibles</h3>
-        <?php if (!$recompensas): ?>
-        <div class="empty-state" style="padding:40px">
-            <i class="fas fa-award"></i>
-            <h3>Aún no hay recompensas disponibles</h3>
-        </div>
-        <?php else: ?>
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px;margin-bottom:32px">
-            <?php foreach ($recompensas as $r): $alcanza = $saldo >= $r['costo_puntos']; ?>
-            <div class="card" style="text-align:center">
-                <div style="font-size:1.1rem;font-weight:700;margin-bottom:6px">
-                    <?= $r['tipo'] === 'porcentaje' ? number_format($r['valor'], 0) . '% de descuento' : 'S/ ' . number_format($r['valor'], 2) . ' de descuento' ?>
-                </div>
-                <div style="font-size:.85rem;color:var(--text-muted);margin-bottom:4px"><?= htmlspecialchars($r['nombre']) ?></div>
-                <?php if ($r['compra_minima'] > 0): ?>
-                <div style="font-size:.78rem;color:var(--text-muted)">Compra mínima: S/ <?= number_format($r['compra_minima'], 2) ?></div>
-                <?php endif; ?>
-                <div style="font-size:.78rem;color:var(--text-muted);margin-bottom:14px">
-                    <?= $r['vigencia_dias'] > 0 ? 'Cupón válido por ' . $r['vigencia_dias'] . ' días' : 'Cupón sin vencimiento' ?>
-                </div>
-                <button class="btn <?= $alcanza ? 'btn-primary' : 'btn-secondary' ?> btn-full"
-                        <?= $alcanza ? '' : 'disabled' ?> onclick="canjear(<?= $r['id'] ?>, this)">
-                    <?= $alcanza ? 'Canjear por ' . $r['costo_puntos'] . ' pts' : 'Te faltan ' . ($r['costo_puntos'] - $saldo) . ' pts' ?>
-                </button>
-            </div>
-            <?php endforeach; ?>
-        </div>
-        <?php endif; ?>
+        <h3 style="margin-bottom:14px"><i class="fas fa-history"></i> Movimientos de puntos</h3>
 
-        <h3 style="margin-bottom:14px"><i class="fas fa-ticket"></i> Mis cupones</h3>
-        <?php if (!$cupones): ?>
+        <?php if ($codigoErp === ''): ?>
         <div class="empty-state" style="padding:40px">
-            <i class="fas fa-ticket"></i>
-            <h3>Todavía no tienes cupones</h3>
+            <i class="fas fa-star"></i>
+            <h3>Tu cuenta aún no está vinculada al programa de puntos</h3>
         </div>
-        <?php else: ?>
-        <div class="card" style="margin-bottom:32px;overflow-x:auto">
-            <table class="data-table">
-                <thead><tr><th>Código</th><th>Recompensa</th><th>Estado</th><th>Expira</th></tr></thead>
-                <tbody>
-                <?php foreach ($cupones as $c): ?>
-                <tr>
-                    <td style="font-weight:700"><?= htmlspecialchars($c['codigo']) ?></td>
-                    <td><?= htmlspecialchars($c['recompensa_nombre']) ?></td>
-                    <td><span class="badge badge-<?= $c['estado_mostrar'] === 'activo' ? 'confirmado' : 'cancelado' ?>"><?= $estadoLabel[$c['estado_mostrar']] ?? $c['estado_mostrar'] ?></span></td>
-                    <td><?= $c['expira_at'] ? date('d/m/Y', strtotime($c['expira_at'])) : 'No expira' ?></td>
-                </tr>
-                <?php endforeach; ?>
-                </tbody>
-            </table>
-        </div>
-        <?php endif; ?>
 
-        <h3 style="margin-bottom:14px"><i class="fas fa-history"></i> Historial de movimientos</h3>
-        <?php if (!$movimientos): ?>
+        <?php elseif (!$kardex['ok']): ?>
+        <div class="alert alert-error">No pudimos cargar tus puntos en este momento. Intenta más tarde.</div>
+
+        <?php elseif (!$kardex['data']): ?>
         <div class="empty-state" style="padding:40px">
             <i class="fas fa-history"></i>
-            <h3>Todavía no tienes movimientos</h3>
+            <h3>Respuesta vacía</h3>
+            <p>El programa de puntos no tiene movimientos registrados para tu cuenta.</p>
         </div>
+
         <?php else: ?>
         <div class="card" style="overflow-x:auto">
             <table class="data-table">
-                <thead><tr><th>Fecha</th><th>Tipo</th><th>Puntos</th><th>Nota</th></tr></thead>
+                <thead>
+                    <tr>
+                        <th>Fecha</th><th>Concepto</th><th>Campaña</th><th>Vence</th><th>Voucher</th>
+                        <th>Puntos</th><th>En dinero</th><th>Consumido</th><th>Saldo</th>
+                    </tr>
+                </thead>
                 <tbody>
-                <?php foreach ($movimientos as $m): ?>
+                <?php foreach ($kardex['data'] as $m): ?>
                 <tr>
-                    <td style="white-space:nowrap"><?= date('d/m/Y H:i', strtotime($m['created_at'])) ?></td>
-                    <td><?= $tipoLabel[$m['tipo']] ?? $m['tipo'] ?></td>
-                    <td style="font-weight:700;color:<?= $m['puntos'] >= 0 ? '#16a34a' : '#dc2626' ?>">
-                        <?= $m['puntos'] >= 0 ? '+' : '' ?><?= (int)$m['puntos'] ?>
-                    </td>
-                    <td style="font-size:.85rem;color:var(--text-muted)"><?= htmlspecialchars($m['nota']) ?></td>
+                    <td style="white-space:nowrap"><?= htmlspecialchars(kardexFecha(kardexCampo($m, 'FechaRegistro', 'fechaRegistro'))) ?></td>
+                    <td><?= htmlspecialchars((string) kardexCampo($m, 'CodigoConcepto', 'codigoConcepto')) ?></td>
+                    <td><?= htmlspecialchars((string) (kardexCampo($m, 'CodigoCampaña', 'CodigoCampana', 'codigoCampana') ?? '')) ?></td>
+                    <td style="white-space:nowrap"><?= htmlspecialchars((string) (kardexCampo($m, 'FechaVencimiento', 'fechaVencimiento') ?? '')) ?></td>
+                    <td><?= htmlspecialchars((string) (kardexCampo($m, 'Voucher', 'voucher') ?? '')) ?></td>
+                    <td style="font-weight:700"><?= htmlspecialchars((string) (kardexCampo($m, 'Puntos', 'puntos') ?? '')) ?></td>
+                    <td><?= htmlspecialchars((string) (kardexCampo($m, 'EnDinero', 'enDinero') ?? '')) ?></td>
+                    <td><?= htmlspecialchars((string) (kardexCampo($m, 'Consumido', 'consumido') ?? '')) ?></td>
+                    <td style="font-weight:700"><?= htmlspecialchars((string) (kardexCampo($m, 'Saldo', 'saldo') ?? '')) ?></td>
                 </tr>
                 <?php endforeach; ?>
                 </tbody>
@@ -180,29 +136,3 @@ $estadoLabel = ['activo' => 'Activo', 'usado' => 'Usado', 'vencido' => 'Vencido'
 </div>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>
-
-<script>
-async function canjear(recompensaId, btn) {
-    if (!confirm('¿Canjear esta recompensa? Se descontarán los puntos de tu saldo.')) return;
-    btn.disabled = true;
-    const original = btn.innerHTML;
-    btn.innerHTML = '<div class="spinner"></div>';
-
-    try {
-        const res = await fetch(window.BASE_URL + '/api/index.php?action=canjear_recompensa', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ recompensa_id: recompensaId })
-        });
-        const data = await res.json();
-        if (!data.success) throw new Error(data.error || 'No se pudo canjear la recompensa');
-
-        showToast(`¡Listo! Tu cupón es ${data.codigo}`, 'success');
-        setTimeout(() => window.location.reload(), 1500);
-    } catch (e) {
-        showToast(e.message, 'error');
-        btn.disabled = false;
-        btn.innerHTML = original;
-    }
-}
-</script>

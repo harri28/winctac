@@ -12,19 +12,48 @@ if (clienteLogueado()) {
     exit;
 }
 
+require_once __DIR__ . '/../includes/fidelizacion_api.php';
+
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $email = trim($_POST['email'] ?? '');
-    $pass  = $_POST['password'] ?? '';
-    $pdo   = getDB();
-    $clave = loginClave($email);
+    $entrada = trim($_POST['email'] ?? '');   // correo o DNI
+    $pass    = $_POST['password'] ?? '';
+    $pdo     = getDB();
+    $clave   = loginClave($entrada);
+    $esDni   = (bool) preg_match('/^\d{8}$/', $entrada);
 
-    $bloqueado = $email ? loginBloqueado($pdo, $clave) : null;
+    $bloqueado = $entrada ? loginBloqueado($pdo, $clave) : null;
     if ($bloqueado) {
         $error = 'Demasiados intentos fallidos. Intenta de nuevo en ' . ceil($bloqueado / 60) . ' minuto(s).';
-    } elseif ($email && $pass) {
+    } elseif ($entrada && $pass && $esDni) {
+        // Ingreso con DNI: el ERP confirma que el DNI está registrado y valida la contraseña.
+        $v = fidValidarDni($pdo, $entrada);
+        if (!$v['ok']) {
+            $error = 'No pudimos validar tu DNI en este momento. Intenta más tarde.';
+        } else {
+            $l = $v['registrado'] && $v['codigo'] !== '' ? fidLoginErp($pdo, $v['codigo'], $pass) : ['ok' => false];
+            if (!empty($l['ok'])) {
+                // Cuenta web vinculada al mismo código del ERP o al mismo DNI.
+                $stmt = $pdo->prepare("SELECT * FROM clientes WHERE activo = TRUE AND (codigo_erp = ? OR UPPER(regexp_replace(dni, '[\s.\-]', '', 'g')) = ?) LIMIT 1");
+                $stmt->execute([$v['codigo'], $entrada]);
+                $c = $stmt->fetch();
+                if ($c) {
+                    limpiarIntentos($pdo, $clave);
+                    session_regenerate_id(true);
+                    loginCliente($c);
+                    header('Location: ' . redirectInterno($_GET['redirect'] ?? null));
+                    exit;
+                }
+                $error = 'Tu DNI está registrado, pero no encontramos una cuenta web asociada. Contáctanos para ayudarte.';
+            } else {
+                registrarIntentoFallido($pdo, $clave);
+                $error = 'DNI o contraseña incorrectos.';
+            }
+        }
+    } elseif ($entrada && $pass) {
+        // Ingreso con correo: validado contra nuestra base.
         $stmt = $pdo->prepare('SELECT * FROM clientes WHERE email = ? AND activo = TRUE');
-        $stmt->execute([$email]);
+        $stmt->execute([$entrada]);
         $c = $stmt->fetch();
         if ($c && password_verify($pass, $c['password_hash'])) {
             limpiarIntentos($pdo, $clave);
@@ -37,7 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = 'Correo o contraseña incorrectos.';
         }
     } else {
-        $error = 'Por favor ingresa tu correo y contraseña.';
+        $error = 'Por favor ingresa tu correo o DNI y tu contraseña.';
     }
 }
 
@@ -59,8 +88,8 @@ require_once __DIR__ . '/../includes/header.php';
 
                 <form method="POST">
                     <div class="form-group">
-                        <label class="form-label">Usuario o correo</label>
-                        <input type="text" name="email" class="form-control" placeholder="usuario o email"
+                        <label class="form-label">Correo o DNI</label>
+                        <input type="text" name="email" class="form-control" placeholder="correo o DNI de 8 dígitos"
                                value="<?= htmlspecialchars($_POST['email'] ?? '') ?>" required autofocus autocomplete="username">
                     </div>
                     <div class="form-group">
