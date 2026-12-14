@@ -78,9 +78,13 @@ function fidRegistrarCliente(PDO $pdo, array $d): array {
         'ApellidoMaterno' => $d['apellido_materno'],
         'FechaNacimiento' => $d['fecha_nacimiento'],
         'Correo'          => $d['email'],
-        'Contraseña'      => $d['password'],
+        'Contrasena'      => $d['password'],
     ]);
-    if (!$r['ok']) return ['ok' => false, 'error' => 'No se pudo completar el registro: ' . $r['error']];
+    if (!$r['ok']) {
+        // El detalle técnico va al registro del servidor; al cliente solo un mensaje general.
+        error_log('[fidelizacion] registro rechazado o fallido: ' . $r['error']);
+        return ['ok' => false, 'error' => 'No pudimos completar tu registro en este momento. Revisa tus datos e intenta de nuevo.'];
+    }
 
     $res = $r['data'];
     if (!filter_var(fidCampo($res, 'Resultado'), FILTER_VALIDATE_BOOLEAN)) {
@@ -131,7 +135,7 @@ function fidLoginErp(PDO $pdo, string $codigo, string $pass): array {
     $c = fidConfig($pdo);
     if (!$c) return ['ok' => false, 'error' => 'API de fidelización sin configurar.'];
 
-    $r = fidApiLlamar($c['url'], $c['token'], '/api/prueba/puntos/usuarios/login', ['CodigoCliente' => $codigo, 'Contraseña' => $pass]);
+    $r = fidApiLlamar($c['url'], $c['token'], '/api/prueba/puntos/usuarios/login', ['CodigoCliente' => $codigo, 'Contrasena' => $pass]);
     if (!$r['ok']) return ['ok' => false, 'error' => $r['error']];
 
     $ok = filter_var(fidCampo($r['data'], 'Resultado'), FILTER_VALIDATE_BOOLEAN);
