@@ -2,6 +2,14 @@
    SELVADIGITAL — Design System
    ============================================================ */
 
+/* PUNTOS DE QUIEBRE (los tres anchos de diseño):
+     320–767 px  móvil    → @media (max-width: 767px)
+     768–1279 px tablet   → @media (max-width: 1279px) (incluye también móvil: su orden
+                             en el archivo respeta el de antes, así que en móvil
+                             puede sobrescribir reglas de 767 px que estén antes)
+     1280 px en adelante  → diseño base (escritorio)
+   Las reglas de 480/500/600/640/700 px son ahora de 767 px; las de 800/900 px, de 1279 px. */
+
 :root {
     --primary:        #dc2626;
     --primary-light:  #ef4444;
@@ -357,7 +365,7 @@ img { max-width: 100%; display: block; }
 .cat-sub-inline .cat-sub-link { padding-left: 40px; }
 
 /* Móvil: sin columna; las subcategorías salen debajo de la categoría elegida. */
-@media (max-width: 640px) {
+@media (max-width: 767px) {
     .cat-col-subs { display: none !important; }
     .cat-menu-dropdown.con-subs { width: min(320px, 85vw); }
     .cat-menu-dropdown.con-subs .cat-col-cats { flex: 1 1 100%; border-right: none; }
@@ -552,6 +560,15 @@ img { max-width: 100%; display: block; }
     padding: 2px;
 }
 .prod-img-thumb.active { border-color: var(--primary); }
+
+/* Ficha de producto en móvil (320–767 px): la imagen va arriba a todo el ancho y el texto debajo.
+   Los anchos fijos de la ficha están en línea, por eso se usa !important. */
+@media (max-width: 767px) {
+    .prod-card-wrap { flex-direction: column !important; align-items: stretch !important; }
+    .prod-card-wrap > div:first-child { width: 100% !important; }
+    .prod-card-wrap > div:first-child > #prod-img-main-box { width: 100% !important; min-width: 0 !important; height: 240px !important; }
+    .prod-card-wrap > div:first-child > div + div { width: 100% !important; }
+}
 
 .product-footer {
     padding: 0 14px 14px;
@@ -829,7 +846,7 @@ img { max-width: 100%; display: block; }
     flex-direction: column;
     gap: 20px;
 }
-@media (max-width: 900px) {
+@media (max-width: 1279px) {
     .portal-web-grid { grid-template-columns: 1fr; }
 }
 
@@ -1142,7 +1159,7 @@ img { max-width: 100%; display: block; }
 /* Tarjetas de Visión/Misión/¿Quiénes somos? con acento de marca */
 .corp-info-card { border-left: 4px solid var(--primary); }
 .corp-info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-@media (max-width: 640px) {
+@media (max-width: 767px) {
     .corp-info-grid { grid-template-columns: 1fr; }
 }
 
@@ -1186,7 +1203,7 @@ img { max-width: 100%; display: block; }
 .corp-map-address { font-weight: 600; color: var(--text); }
 .corp-map-info p { font-size: .88rem; color: var(--text-muted); display: flex; align-items: center; gap: 8px; }
 .corp-map-info p i { color: var(--primary); width: 16px; text-align: center; }
-@media (max-width: 700px) {
+@media (max-width: 767px) {
     .corp-map-section { grid-template-columns: 1fr; }
 }
 
@@ -1676,7 +1693,7 @@ img { max-width: 100%; display: block; }
     line-height: 1.7;
 }
 
-@media (max-width: 700px) {
+@media (max-width: 767px) {
     .product-detail-grid { grid-template-columns: 1fr; gap: 16px; }
     .product-detail-img-wrap { position: static; }
     .product-detail-name { font-size: 1.1rem; }
@@ -1814,14 +1831,14 @@ img { max-width: 100%; display: block; }
 .hero-slider-empty h1 { font-size: 2rem; font-weight: 700; margin-bottom: 10px; }
 .hero-slider-empty p  { font-size: 1.05rem; opacity: .9; }
 
-@media (max-width: 600px) {
+@media (max-width: 767px) {
     .hero-slider { height: 130px; }
     .slider-slide-title { font-size: 1.2rem; }
     .slider-slide-overlay { padding: 0 24px; }
 }
 
 /* ── RESPONSIVE ── */
-@media (max-width: 900px) {
+@media (max-width: 1279px) {
     .cart-layout,
     .checkout-layout { grid-template-columns: 1fr; }
     .products-grid { grid-template-columns: repeat(2, 1fr); }
@@ -1855,7 +1872,7 @@ img { max-width: 100%; display: block; }
     .dash-bottom-row      { grid-template-columns: 1fr; }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 767px) {
     .products-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
     .hero h1 { font-size: 1.4rem; }
     .cart-item { flex-wrap: wrap; }
@@ -1896,7 +1913,7 @@ img { max-width: 100%; display: block; }
 }
 .site-subnav a:hover { color: var(--primary); }
 .site-subnav a.active { color: var(--primary); border-bottom-color: var(--primary); }
-@media (max-width: 900px) {
+@media (max-width: 1279px) {
     .site-subnav-inner { justify-content: flex-start; }
     .site-subnav a { padding: 7px 10px; font-size: .68rem; }
 }
@@ -1955,7 +1972,7 @@ img { max-width: 100%; display: block; }
 .home-about p { color: var(--text-muted); line-height: 1.7; margin-top: 10px; }
 .home-about-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
 .home-about-social { text-align: center; display: flex; flex-direction: column; gap: 10px; align-items: center; }
-@media (max-width: 700px) {
+@media (max-width: 767px) {
     .home-about { grid-template-columns: 1fr; padding: 20px; }
     .home-quick-links { margin-top: 16px; }
 }
@@ -2092,7 +2109,7 @@ img { max-width: 100%; display: block; }
     text-align: center;
 }
 .popup-banner-cta .btn { min-width: 180px; }
-@media (max-width: 500px) {
+@media (max-width: 767px) {
     .popup-banner-box { max-width: 100%; }
     .popup-banner-cta .btn { width: 100%; }
 }
@@ -2244,7 +2261,7 @@ img { max-width: 100%; display: block; }
 .flotante-submit:hover:not(:disabled) { opacity: .85; }
 .flotante-submit:active { transform: scale(.98); }
 .flotante-submit:disabled { opacity: .5; cursor: not-allowed; }
-@media (max-width: 700px) {
+@media (max-width: 767px) {
     .flotante-box { grid-template-columns: 1fr; max-height: 95vh; }
     .flotante-img { max-height: 180px; }
     .flotante-content { padding: 24px 18px; }
@@ -2274,14 +2291,14 @@ img { max-width: 100%; display: block; }
 .contact-channel--wa > i { color: #16a34a; }
 .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .hp-field { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
-@media (max-width: 800px) {
+@media (max-width: 1279px) {
     .contact-layout { grid-template-columns: 1fr; }
 }
-@media (max-width: 480px) {
+@media (max-width: 767px) {
     .form-grid-2 { grid-template-columns: 1fr; gap: 0; }
     .whatsapp-float { width: 50px; height: 50px; font-size: 1.6rem; right: 14px; bottom: 14px; }
 }
 /* En la portada la imagen suele traer texto propio: se oscurece más para que
    el nombre y los botones se lean sobre cualquier foto */
 .corp-hero--home .corp-hero-overlay { background: rgba(15,23,42,.62); padding: 80px 20px 96px; }
-@media (max-width: 700px) { .corp-hero--home .corp-hero-overlay { padding: 48px 16px; } }
+@media (max-width: 767px) { .corp-hero--home .corp-hero-overlay { padding: 48px 16px; } }
