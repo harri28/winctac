@@ -34,7 +34,7 @@ $footerRedes = redesSociales($cfg);
             <div class="footer-col-title">Tienda</div>
             <a href="<?= BASE_URL ?>/catalogo">Catálogo</a>
             <?php if (!empty($cfg['puntos_activo'])): ?>
-            <a href="<?= BASE_URL ?>/cuenta/puntos">Programa de puntos</a>
+            <a href="<?= BASE_URL ?>/programa-puntos">Programa de puntos</a>
             <?php endif; ?>
             <?php if (clienteLogueado()): ?>
             <a href="<?= BASE_URL ?>/cuenta/mis-pedidos">Mis pedidos</a>
