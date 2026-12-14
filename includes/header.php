@@ -42,7 +42,7 @@ $navItems = [
     ['catalogo',             BASE_URL . '/catalogo',             'Catálogo'],
 ];
 if (!empty($cfg['puntos_activo'])) {
-    $navItems[] = ['puntos', BASE_URL . '/cuenta/puntos', 'Programa de puntos'];
+    $navItems[] = ['puntos', BASE_URL . '/programa-puntos', 'Programa de puntos'];
 }
 $navItems[] = ['trabaja-con-nosotros', BASE_URL . '/trabaja-con-nosotros', 'Trabaja con nosotros'];
 $navItems[] = ['contacto',             BASE_URL . '/contacto',             'Contacto'];
