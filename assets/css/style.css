@@ -561,6 +561,20 @@ img { max-width: 100%; display: block; }
 }
 .prod-img-thumb.active { border-color: var(--primary); }
 
+/* Tabla de movimientos de puntos (kardex): sin scroll horizontal.
+   En móvil (320–767 px) cada movimiento se muestra como una tarjeta con etiquetas. */
+.kardex-tabla { width: 100%; }
+@media (max-width: 767px) {
+    .kardex-tabla thead { display: none; }
+    .kardex-tabla,
+    .kardex-tabla tbody,
+    .kardex-tabla tr,
+    .kardex-tabla td { display: block; width: 100%; }
+    .kardex-tabla tr { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; margin-bottom: 10px; background: var(--surface); }
+    .kardex-tabla td { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 5px 0; border: none; text-align: right; white-space: normal !important; }
+    .kardex-tabla td::before { content: attr(data-label); font-weight: 600; color: var(--text-muted); text-align: left; }
+}
+
 /* Ficha de producto en móvil (320–767 px): la imagen va arriba a todo el ancho y el texto debajo.
    Los anchos fijos de la ficha están en línea, por eso se usa !important. */
 @media (max-width: 767px) {

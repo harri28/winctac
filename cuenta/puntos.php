@@ -94,8 +94,8 @@ $avisoCrm = crmMensajeCliente($pdo, clienteId());
         </div>
 
         <?php else: ?>
-        <div class="card" style="overflow-x:auto">
-            <table class="data-table">
+        <div class="card">
+            <table class="data-table kardex-tabla">
                 <thead>
                     <tr>
                         <th>Fecha</th><th>Concepto</th><th>Campaña</th><th>Vence</th><th>Voucher</th>
@@ -105,15 +105,15 @@ $avisoCrm = crmMensajeCliente($pdo, clienteId());
                 <tbody>
                 <?php foreach ($kardex['data'] as $m): ?>
                 <tr>
-                    <td style="white-space:nowrap"><?= htmlspecialchars(kardexFecha(kardexCampo($m, 'FechaRegistro', 'fechaRegistro'))) ?></td>
-                    <td><?= htmlspecialchars(kardexConcepto(kardexCampo($m, 'CodigoConcepto', 'codigoConcepto'))) ?></td>
-                    <td><?= htmlspecialchars((string) (kardexCampo($m, 'CodigoCampaña', 'CodigoCampana', 'codigoCampana') ?? '')) ?></td>
-                    <td style="white-space:nowrap"><?= htmlspecialchars(kardexSoloFecha(kardexCampo($m, 'FechaVencimiento', 'fechaVencimiento'))) ?></td>
-                    <td><?= htmlspecialchars((string) (kardexCampo($m, 'Voucher', 'voucher') ?? '')) ?></td>
-                    <td style="font-weight:700"><?= htmlspecialchars((string) (kardexCampo($m, 'Puntos', 'puntos') ?? '')) ?></td>
-                    <td><?= htmlspecialchars((string) (kardexCampo($m, 'EnDinero', 'enDinero') ?? '')) ?></td>
-                    <td><?= htmlspecialchars((string) (kardexCampo($m, 'Consumido', 'consumido') ?? '')) ?></td>
-                    <td style="font-weight:700"><?= htmlspecialchars((string) (kardexCampo($m, 'Saldo', 'saldo') ?? '')) ?></td>
+                    <td data-label="Fecha" style="white-space:nowrap"><?= htmlspecialchars(kardexFecha(kardexCampo($m, 'FechaRegistro', 'fechaRegistro'))) ?></td>
+                    <td data-label="Concepto"><?= htmlspecialchars(kardexConcepto(kardexCampo($m, 'CodigoConcepto', 'codigoConcepto'))) ?></td>
+                    <td data-label="Campaña"><?= htmlspecialchars((string) (kardexCampo($m, 'CodigoCampaña', 'CodigoCampana', 'codigoCampana') ?? '')) ?></td>
+                    <td data-label="Vence" style="white-space:nowrap"><?= htmlspecialchars(kardexSoloFecha(kardexCampo($m, 'FechaVencimiento', 'fechaVencimiento'))) ?></td>
+                    <td data-label="Voucher"><?= htmlspecialchars((string) (kardexCampo($m, 'Voucher', 'voucher') ?? '')) ?></td>
+                    <td data-label="Puntos" style="font-weight:700"><?= htmlspecialchars((string) (kardexCampo($m, 'Puntos', 'puntos') ?? '')) ?></td>
+                    <td data-label="En dinero"><?= htmlspecialchars((string) (kardexCampo($m, 'EnDinero', 'enDinero') ?? '')) ?></td>
+                    <td data-label="Consumido"><?= htmlspecialchars((string) (kardexCampo($m, 'Consumido', 'consumido') ?? '')) ?></td>
+                    <td data-label="Saldo" style="font-weight:700"><?= htmlspecialchars((string) (kardexCampo($m, 'Saldo', 'saldo') ?? '')) ?></td>
                 </tr>
                 <?php endforeach; ?>
                 </tbody>
