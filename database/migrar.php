@@ -538,6 +538,9 @@ $migraciones = [
     // API de fidelización (ERP FOXSOFT): URL base y token de la conexión.
     'config_fidelizacion_api_url'   => "ALTER TABLE config ADD COLUMN IF NOT EXISTS fidelizacion_api_url TEXT NOT NULL DEFAULT ''",
     'config_fidelizacion_api_token' => "ALTER TABLE config ADD COLUMN IF NOT EXISTS fidelizacion_api_token TEXT NOT NULL DEFAULT ''",
+
+    // Google Analytics 4: ID de medición (G-XXXXXXXXXX). Vacío = sin analítica.
+    'config_google_analytics_id'    => "ALTER TABLE config ADD COLUMN IF NOT EXISTS google_analytics_id VARCHAR(30) NOT NULL DEFAULT ''",
 ];
 
 foreach ($migraciones as $nombre => $sql) {

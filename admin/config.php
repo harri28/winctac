@@ -25,11 +25,22 @@ $numCategoriasReal = (int) $numCatStmt->fetchColumn();
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_config'])) {
     $fields = ['nombre_tienda','descripcion','whatsapp_numero','whatsapp_mensaje',
                'contacto_email','contacto_celular','color_primary',
-               'red_facebook','red_instagram','red_tiktok','red_youtube','red_linkedin'];
+               'red_facebook','red_instagram','red_tiktok','red_youtube','red_linkedin','google_analytics_id'];
 
     $sets = implode(', ', array_map(fn($f) => "$f = :$f", $fields));
     $params = [];
     foreach ($fields as $f) { $params[$f] = trim($_POST[$f] ?? ''); }
+
+    // ID de Google Analytics 4: formato G-XXXXXXXXXX. Si no cumple, no se guarda.
+    $gaId = strtoupper($params['google_analytics_id']);
+    if ($gaId !== '' && !preg_match('/^G-[A-Z0-9]{4,20}$/', $gaId)) {
+        // Se conserva el ID que ya estaba guardado.
+        $gaActual = getDB()->prepare('SELECT google_analytics_id FROM config WHERE id = ?');
+        $gaActual->execute([TIENDA_ID]);
+        $gaId = (string) $gaActual->fetchColumn();
+        setFlashToast('El ID de Google Analytics debe tener el formato G-XXXXXXXXXX. Se conservó el anterior.', 'error');
+    }
+    $params['google_analytics_id'] = $gaId;
 
     $sets .= ', mostrar_stock = :mostrar_stock';
     $params['mostrar_stock'] = isset($_POST['mostrar_stock']) ? 't' : 'f';
@@ -296,6 +307,17 @@ $__rte = function (string $field, string $valor, int $minRows) {
             <input type="text" name="contacto_celular" class="form-control" placeholder="999999999" value="<?= htmlspecialchars($cfg['contacto_celular'] ?? '') ?>">
         </div>
         <div class="form-hint">Se muestran en el botón "Contáctanos" del pie de página</div>
+    </div>
+
+    <!-- Google Analytics -->
+    <div class="card">
+        <div class="card-title"><i class="fas fa-chart-line"></i> Google Analytics</div>
+        <div class="form-group" style="margin-bottom:0">
+            <label class="form-label">ID de medición (GA4)</label>
+            <input type="text" name="google_analytics_id" class="form-control" placeholder="G-XXXXXXXXXX" maxlength="30"
+                   value="<?= htmlspecialchars($cfg['google_analytics_id'] ?? '') ?>" style="font-family:monospace">
+            <div class="form-hint">Déjalo vacío para no medir visitas. Lo encuentras en Google Analytics → Administrar → Flujos de datos.</div>
+        </div>
     </div>
 
     <!-- WhatsApp -->

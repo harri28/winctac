@@ -96,6 +96,16 @@ $navItems[] = ['contacto',             BASE_URL . '/contacto',             'Cont
         'sameAs'    => array_column(redesSociales($cfg), 'url') ?: null,
     ]), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?></script>
     <?php endif; ?>
+    <?php $gaId = strtoupper(trim((string) ($cfg['google_analytics_id'] ?? ''))); if (preg_match('/^G-[A-Z0-9]{4,20}$/', $gaId)): ?>
+    <!-- Google Analytics 4 (ID en Configuración → Google Analytics) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=<?= htmlspecialchars($gaId) ?>"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){ dataLayer.push(arguments); }
+        gtag('js', new Date());
+        gtag('config', '<?= htmlspecialchars($gaId, ENT_QUOTES) ?>');
+    </script>
+    <?php endif; ?>
 </head>
 <body>
 
