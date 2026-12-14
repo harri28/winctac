@@ -36,6 +36,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Ingresa una fecha de nacimiento válida.';
     } elseif (!$passOk) {
         $error = 'La contraseña debe tener entre 8 y 12 caracteres, con al menos una letra y un número, y sin espacios.';
+    } elseif (($errDatos = clienteValidarDatos([
+        'nombre'    => $_POST['nombre'] ?? '',
+        'dni'       => $_POST['dni'] ?? '',
+        'email'     => $email,
+        'celular'   => $_POST['celular'] ?? '',
+        'password'  => $pass,
+        'password2' => $_POST['password2'] ?? '',
+    ])) !== null) {
+        // Mismas reglas que la cuenta local: si fallan, el ERP no se toca.
+        $error = $errDatos;
+    } elseif (!preg_match('/^\d{8}$/', $dni)) {
+        // La API de puntos solo acepta DNI de 8 dígitos (CE no se registra allí).
+        $error = 'El programa de puntos requiere un DNI de 8 dígitos.';
+    } elseif (($vDni = fidValidarDni($pdo, $dni)) && (!$vDni['ok'] || $vDni['registrado'])) {
+        // El DNI ya está en el programa de puntos (o el ERP no responde): no se vuelve a registrar.
+        $error = $vDni['ok']
+            ? 'Tu DNI ya está registrado en el programa de puntos. Inicia sesión con tu DNI y tu contraseña.'
+            : 'No pudimos validar tu DNI en este momento. Intenta más tarde.';
     } else {
         // Antes de hablar con el ERP: si el correo o el DNI ya existen en nuestra base, no se registra.
         $dup = $pdo->prepare('SELECT 1 FROM clientes WHERE email = ? OR (dni <> \'\' AND UPPER(regexp_replace(dni, \'[\s.\-]\', \'\', \'g\')) = ?)');

@@ -55,6 +55,37 @@ function clienteErrorUnico(PDOException $e): ?string {
     return stripos($e->getMessage(), 'clientes_dni_unico') !== false ? CLIENTE_ERR_DNI_DUP : CLIENTE_ERR_EMAIL_DUP;
 }
 
+// Validación de los datos de una cuenta web, reutilizable ANTES de hablar con el ERP.
+// Devuelve null si todo está bien, o el mensaje de error del primer problema.
+// Mismas reglas que clienteRegistrar(). $d: nombre, dni, email, celular, password (y password2).
+function clienteValidarDatos(array $d): ?string {
+    $nombre  = trim($d['nombre'] ?? '');
+    $dni     = normalizarDocumento($d['dni'] ?? '');
+    $email   = trim($d['email'] ?? '');
+    $celular = preg_replace('/[\s.\-()]+/', '', (string) ($d['celular'] ?? ''));
+    $pass    = $d['password'] ?? '';
+
+    if (!$nombre || !$dni || !$email || !$celular || !$pass) {
+        return 'Completa todos los campos requeridos.';
+    }
+    if (!documentoValido($dni)) {
+        return 'Ingresa un DNI de 8 dígitos o un carné de extranjería válido.';
+    }
+    if (!preg_match('/^\+?\d{9,15}$/', $celular)) {
+        return 'Ingresa un número de celular válido.';
+    }
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        return 'El correo electrónico no es válido.';
+    }
+    if (strlen($pass) < 6) {
+        return 'La contraseña debe tener al menos 6 caracteres.';
+    }
+    if (isset($d['password2']) && $pass !== $d['password2']) {
+        return 'Las contraseñas no coinciden.';
+    }
+    return null;
+}
+
 // Crea la cuenta web. $d: nombre, apellidos, dni, email, celular, direccion,
 // distrito, ciudad, password (y opcional password2, que debe coincidir).
 // Devuelve ['ok'=>true,'cliente'=>fila] o ['ok'=>false,'error'=>mensaje].
@@ -70,23 +101,9 @@ function clienteRegistrar(PDO $pdo, array $d): array {
     $ciudad    = trim($d['ciudad'] ?? 'Lima');
     $pass      = $d['password'] ?? '';
 
-    if (!$nombre || !$dni || !$email || !$celular || !$pass) {
-        return ['ok' => false, 'error' => 'Completa todos los campos requeridos.'];
-    }
-    if (!documentoValido($dni)) {
-        return ['ok' => false, 'error' => 'Ingresa un DNI de 8 dígitos o un carné de extranjería válido.'];
-    }
-    if (!preg_match('/^\+?\d{9,15}$/', $celular)) {
-        return ['ok' => false, 'error' => 'Ingresa un número de celular válido.'];
-    }
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        return ['ok' => false, 'error' => 'El correo electrónico no es válido.'];
-    }
-    if (strlen($pass) < 6) {
-        return ['ok' => false, 'error' => 'La contraseña debe tener al menos 6 caracteres.'];
-    }
-    if (isset($d['password2']) && $pass !== $d['password2']) {
-        return ['ok' => false, 'error' => 'Las contraseñas no coinciden.'];
+    $errorDatos = clienteValidarDatos($d);
+    if ($errorDatos !== null) {
+        return ['ok' => false, 'error' => $errorDatos];
     }
 
     $existe = $pdo->prepare('SELECT 1 FROM clientes WHERE email = ?');

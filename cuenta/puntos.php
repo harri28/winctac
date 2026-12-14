@@ -49,6 +49,18 @@ function kardexCampo(array $m, string ...$claves) {
     }
     return null;
 }
+// Fecha de vencimiento: solo la fecha (el ERP la envía con hora 00:00:00).
+function kardexSoloFecha($v): string {
+    if (!$v) return '';
+    $t = strtotime((string) $v);
+    return $t ? date('d/m/Y', $t) : (string) $v;
+}
+// Concepto con nombre legible; si no se conoce, se muestra el código tal cual.
+function kardexConcepto($codigo): string {
+    $conceptos = ['01' => 'Bienvenida'];
+    $codigo = (string) ($codigo ?? '');
+    return $conceptos[$codigo] ?? $codigo;
+}
 function kardexFecha($v) {
     if (!$v) return '';
     $t = strtotime((string) $v);
@@ -64,6 +76,7 @@ $avisoCrm = crmMensajeCliente($pdo, clienteId());
         <div class="section-header" style="margin-bottom:24px">
             <h2 class="section-title"><i class="fas fa-star"></i> Mis Puntos</h2>
             <a href="<?= BASE_URL ?>/cuenta/mis-pedidos" class="btn btn-secondary"><i class="fas fa-list"></i> Mis pedidos</a>
+            <a href="<?= BASE_URL ?>/cuenta/cambiar-contrasena" class="btn btn-secondary"><i class="fas fa-key"></i> Cambiar contraseña</a>
         </div>
 
         <?php if ($avisoCrm): ?>
@@ -118,9 +131,9 @@ $avisoCrm = crmMensajeCliente($pdo, clienteId());
                 <?php foreach ($kardex['data'] as $m): ?>
                 <tr>
                     <td style="white-space:nowrap"><?= htmlspecialchars(kardexFecha(kardexCampo($m, 'FechaRegistro', 'fechaRegistro'))) ?></td>
-                    <td><?= htmlspecialchars((string) kardexCampo($m, 'CodigoConcepto', 'codigoConcepto')) ?></td>
+                    <td><?= htmlspecialchars(kardexConcepto(kardexCampo($m, 'CodigoConcepto', 'codigoConcepto'))) ?></td>
                     <td><?= htmlspecialchars((string) (kardexCampo($m, 'CodigoCampaña', 'CodigoCampana', 'codigoCampana') ?? '')) ?></td>
-                    <td style="white-space:nowrap"><?= htmlspecialchars((string) (kardexCampo($m, 'FechaVencimiento', 'fechaVencimiento') ?? '')) ?></td>
+                    <td style="white-space:nowrap"><?= htmlspecialchars(kardexSoloFecha(kardexCampo($m, 'FechaVencimiento', 'fechaVencimiento'))) ?></td>
                     <td><?= htmlspecialchars((string) (kardexCampo($m, 'Voucher', 'voucher') ?? '')) ?></td>
                     <td style="font-weight:700"><?= htmlspecialchars((string) (kardexCampo($m, 'Puntos', 'puntos') ?? '')) ?></td>
                     <td><?= htmlspecialchars((string) (kardexCampo($m, 'EnDinero', 'enDinero') ?? '')) ?></td>

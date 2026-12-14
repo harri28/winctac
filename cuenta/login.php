@@ -31,8 +31,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!$v['ok']) {
             $error = 'No pudimos validar tu DNI en este momento. Intenta más tarde.';
         } else {
-            $l = $v['registrado'] && $v['codigo'] !== '' ? fidLoginErp($pdo, $v['codigo'], $pass) : ['ok' => false];
-            if (!empty($l['ok'])) {
+            // Sin registro en el ERP, o con una contraseña que no puede existir (más de 12 caracteres,
+            // el máximo de la API), no se consulta el ERP: cuenta como credencial incorrecta.
+            $l = ($v['registrado'] && $v['codigo'] !== '' && strlen($pass) <= 12)
+                ? fidLoginErp($pdo, $v['codigo'], $pass)
+                : ['estado' => 'credenciales'];
+            if (($l['estado'] ?? '') === 'error') {
+                // Falla de red, servidor o límite: no se cuenta como intento fallido.
+                $error = 'No pudimos validar tu acceso en este momento. Intenta más tarde.';
+            } elseif (($l['estado'] ?? '') === 'ok') {
                 // Cuenta web vinculada al mismo código del ERP o al mismo DNI.
                 $stmt = $pdo->prepare("SELECT * FROM clientes WHERE activo = TRUE AND (codigo_erp = ? OR UPPER(regexp_replace(dni, '[\s.\-]', '', 'g')) = ?) LIMIT 1");
                 $stmt->execute([$v['codigo'], $entrada]);

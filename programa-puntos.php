@@ -62,7 +62,7 @@ require_once __DIR__ . '/includes/header.php';
                 </div>
                 <?php endif; ?>
 
-                <form method="POST">
+                <form method="POST" onsubmit="const b=this.querySelector('button'); b.disabled=true; b.innerHTML='<i class=&quot;fas fa-spinner fa-spin&quot;></i> Consultando… puede tardar unos segundos';">
                     <div class="form-group">
                         <label class="form-label">DNI</label>
                         <input type="text" name="dni" class="form-control" maxlength="8" inputmode="numeric" placeholder="8 dígitos" required
