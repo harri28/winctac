@@ -5,6 +5,7 @@
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../includes/auth_cliente.php';
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/fidelizacion_api.php';
 
 requireClienteAuth();
 
@@ -32,6 +33,32 @@ $estadoLabel = ['pendiente' => 'Pendiente', 'confirmado' => 'Confirmado', 'envia
             <h2 class="section-title"><i class="fas fa-list"></i> Mis Pedidos</h2>
             <a href="<?= BASE_URL ?>/" class="btn btn-secondary"><i class="fas fa-store"></i> Seguir comprando</a>
         </div>
+
+        <?php
+        // Tarjeta de puntos: el saldo es el del movimiento más reciente que devuelve el ERP.
+        $clienteFid = $pdo->prepare('SELECT codigo_erp FROM clientes WHERE id = ?');
+        $clienteFid->execute([clienteId()]);
+        $codigoFid = trim((string) ($clienteFid->fetchColumn() ?: ''));
+        $saldoFid = null;
+        if ($codigoFid !== '') {
+            $kFid = fidKardex($pdo, $codigoFid);
+            if ($kFid['ok'] && !empty($kFid['data'])) {
+                $saldoFid = kardexCampo($kFid['data'][0], 'Saldo', 'saldo');
+            }
+        }
+        ?>
+        <?php if ($codigoFid !== ''): ?>
+        <div class="fid-tarjeta" style="position:relative;max-width:360px;margin:0 auto 28px">
+            <img src="<?= BASE_URL ?>/assets/img/tarjeta-puntos.png" alt="Tus puntos WIN TAC" style="width:100%;display:block">
+            <div style="position:absolute;left:0;right:0;top:57%;text-align:center;font-weight:800;font-size:clamp(1.6rem,6vw,2.4rem);color:#dc2626;line-height:1">
+                <?= $saldoFid === null ? '—' : htmlspecialchars((string) $saldoFid) ?>
+            </div>
+            <div style="text-align:center;margin-top:12px;font-size:.9rem;color:var(--text-muted)">
+                Código de cliente: <strong><?= htmlspecialchars($codigoFid) ?></strong> ·
+                <a href="<?= BASE_URL ?>/cuenta/puntos">Ver mis movimientos</a>
+            </div>
+        </div>
+        <?php endif; ?>
 
         <?php if (!$pedidos): ?>
         <div class="empty-state">
