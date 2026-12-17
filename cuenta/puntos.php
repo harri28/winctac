@@ -53,7 +53,6 @@ $avisoCrm = crmMensajeCliente($pdo, clienteId());
             <div class="cuenta-main">
         <div class="section-header" style="margin-bottom:24px">
             <h2 class="section-title"><i class="fas fa-star"></i> Mis Puntos</h2>
-            <a href="<?= BASE_URL ?>/cuenta/mis-pedidos" class="btn btn-secondary"><i class="fas fa-list"></i> Mis pedidos</a>
             <a href="<?= BASE_URL ?>/cuenta/cambiar-contrasena" class="btn btn-secondary"><i class="fas fa-key"></i> Cambiar contraseña</a>
         </div>
 
