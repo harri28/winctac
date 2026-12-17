@@ -575,6 +575,30 @@ img { max-width: 100%; display: block; }
     .kardex-tabla td::before { content: attr(data-label); font-weight: 600; color: var(--text-muted); text-align: left; }
 }
 
+/* Mi cuenta: barra de módulos a la izquierda (escritorio). En móvil pasa arriba, en filas que se
+   acomodan sin desplazamiento horizontal. */
+.cuenta-layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 24px; align-items: start; padding: 24px 0; }
+.cuenta-sidebar { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; position: sticky; top: 16px; }
+.cuenta-sidebar-titulo { background: var(--primary); color: #fff; font-weight: 700; font-size: .92rem; padding: 14px 16px; }
+.cuenta-sidebar-nav { display: flex; flex-direction: column; }
+.cuenta-sidebar-nav a { display: flex; align-items: center; gap: 10px; padding: 12px 16px; color: var(--text); text-decoration: none; font-size: .9rem; border-bottom: 1px solid var(--border); }
+.cuenta-sidebar-nav a:hover { background: var(--primary-bg); color: var(--primary); }
+.cuenta-sidebar-nav a.active { background: var(--primary-bg); color: var(--primary); font-weight: 600; }
+.cuenta-sidebar-nav a i { width: 18px; text-align: center; opacity: .8; }
+.cuenta-sidebar-salir { color: var(--danger) !important; }
+.cuenta-main { min-width: 0; }
+.cuenta-datos { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+.cuenta-dato-etiqueta { font-size: .78rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04rem; }
+.cuenta-dato-valor { font-weight: 600; word-break: break-word; }
+@media (max-width: 767px) {
+    .cuenta-layout { grid-template-columns: 1fr; gap: 16px; padding: 16px 0; }
+    .cuenta-sidebar { position: static; }
+    .cuenta-sidebar-titulo { display: none; }
+    .cuenta-sidebar-nav { flex-direction: row; flex-wrap: wrap; }
+    .cuenta-sidebar-nav a { flex: 1 1 auto; justify-content: center; border-bottom: none; border-right: 1px solid var(--border); padding: 10px 12px; font-size: .85rem; }
+    .cuenta-sidebar-nav a:last-child { border-right: none; }
+}
+
 /* Tarjeta de bienvenida al programa de puntos (se muestra una vez, después del registro). */
 .bienvenida-fid { display: flex; align-items: center; justify-content: space-between; gap: 12px;
     max-width: 1200px; margin: 14px auto 0; padding: 14px 18px; background: var(--primary-bg);

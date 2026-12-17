@@ -48,6 +48,9 @@ $avisoCrm = crmMensajeCliente($pdo, clienteId());
 
 <div class="page-wrapper">
     <div class="container">
+        <div class="cuenta-layout">
+            <?php $cuentaActiva = 'puntos'; require __DIR__ . '/../includes/cuenta_sidebar.php'; ?>
+            <div class="cuenta-main">
         <div class="section-header" style="margin-bottom:24px">
             <h2 class="section-title"><i class="fas fa-star"></i> Mis Puntos</h2>
             <a href="<?= BASE_URL ?>/cuenta/mis-pedidos" class="btn btn-secondary"><i class="fas fa-list"></i> Mis pedidos</a>
@@ -120,6 +123,8 @@ $avisoCrm = crmMensajeCliente($pdo, clienteId());
             </table>
         </div>
         <?php endif; ?>
+    </div>
+    </div>
     </div>
 </div>
 

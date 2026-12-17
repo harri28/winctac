@@ -58,6 +58,9 @@ require_once __DIR__ . '/../includes/header.php';
 
 <div class="page-wrapper">
     <div class="container">
+        <div class="cuenta-layout">
+            <?php $cuentaActiva = 'configuracion'; require __DIR__ . '/../includes/cuenta_sidebar.php'; ?>
+            <div class="cuenta-main">
         <div class="auth-wrapper" style="max-width:520px">
             <div class="auth-card">
                 <div class="auth-title"><i class="fas fa-key" style="color:var(--primary)"></i> Cambiar contraseña</div>
@@ -95,6 +98,8 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
             </div>
         </div>
+    </div>
+    </div>
     </div>
 </div>
 
