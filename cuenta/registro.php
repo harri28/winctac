@@ -219,8 +219,7 @@ require_once __DIR__ . '/../includes/header.php';
                         if (d.apellido_paterno) form.apellido_paterno.value = d.apellido_paterno;
                         if (d.apellido_materno) form.apellido_materno.value = d.apellido_materno;
                         if (d.fecha_nacimiento && /^\d{4}-\d{2}-\d{2}$/.test(d.fecha_nacimiento)) form.fecha_nacimiento.value = d.fecha_nacimiento;
-                        msg.style.color = '#166534';
-                        msg.textContent = 'Datos completados desde RENIEC. Revísalos antes de crear la cuenta.';
+                        msg.textContent = '';
                     } catch (e) {
                         msg.style.color = 'var(--danger)';
                         msg.textContent = 'No pudimos consultar el DNI. Completa tus datos a mano.';
