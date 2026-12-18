@@ -262,14 +262,18 @@ function paginaUrl(int $n, string $buscar, string $cat, string $estado): string 
     </p>
 
     <div class="form-group">
-        <label class="form-label">Descripción a consultar</label>
+        <label class="form-label">Buscar artículo en el ERP</label>
         <div style="display:flex;gap:6px">
-            <input type="text" id="erp-desc" class="form-control" maxlength="200" placeholder="Ej: ACEITE BABY JOHNSONS 100 ML">
+            <select id="erp-por" class="form-control" style="max-width:150px">
+                <option value="codigo">Por código</option>
+                <option value="descripcion">Por descripción</option>
+            </select>
+            <input type="text" id="erp-desc" class="form-control" maxlength="200" placeholder="Ej: ABR0005 o ABRE LATAS (2306) JIANG GUTENG">
             <button type="button" class="btn btn-secondary" onclick="erpConsultar(this)" style="white-space:nowrap">
                 <i class="fas fa-magnifying-glass"></i> Consultar ERP
             </button>
         </div>
-        <div class="form-hint">Debe ser la descripción exacta del producto: el ERP no busca por código.</div>
+        <div class="form-hint">Por código busca el artículo exacto. Por descripción, el texto completo del producto.</div>
     </div>
     <div id="erp-consulta-msg" style="font-size:.85rem;margin-bottom:8px"></div>
     <div id="erp-consulta-resultado" style="overflow:auto"></div>
@@ -344,7 +348,7 @@ async function erpConsultar(btn) {
         const r = await fetch('api.php?action=erp_consultar', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ descripcion: desc, ...erpCampos() }),
+            body: JSON.stringify({ descripcion: desc, por: document.getElementById('erp-por').value, ...erpCampos() }),
         });
         const j = await r.json();
         const detalle = 'HTTP ' + j.http + ' · ' + j.segundos + ' s';

@@ -17,9 +17,12 @@
 
 // Consulta un artículo en el ERP y devuelve el resultado completo:
 // código HTTP, tiempo, mensaje de error (si lo hubo) y los artículos.
-function erpConsultarERP(string $url, string $token, string $almacen, string $descripcion): array {
-    $q = http_build_query([
-        'descripcion'   => mb_substr($descripcion, 0, 200),
+// $por = 'codigo' busca por CodigoArticulo (exacto); 'descripcion' busca por texto.
+function erpConsultarERP(string $url, string $token, string $almacen, string $valor, string $por = 'descripcion'): array {
+    $filtro = $por === 'codigo'
+        ? ['CodigoArticulo' => mb_substr($valor, 0, 50)]
+        : ['descripcion' => mb_substr($valor, 0, 200)];
+    $q = http_build_query($filtro + [
         'codigoAlmacen' => $almacen,
         'limite'        => 100,
     ]);
@@ -58,8 +61,8 @@ function erpConsultarERP(string $url, string $token, string $almacen, string $de
 }
 
 // Consulta un artículo en el ERP por descripción. Devuelve la lista tal cual la entrega.
-function erpBuscarArticulo(string $url, string $token, string $almacen, string $descripcion): array {
-    $r = erpConsultarERP($url, $token, $almacen, $descripcion);
+function erpBuscarArticulo(string $url, string $token, string $almacen, string $valor, string $por = 'codigo'): array {
+    $r = erpConsultarERP($url, $token, $almacen, $valor, $por);
     if (!$r['ok']) throw new RuntimeException($r['error']);
     return $r['data'];
 }
@@ -172,7 +175,7 @@ function erpSincronizarStockLote(PDO $pdo, int $tiendaId, string $url, string $t
         $ultimoId = (int) $p['id'];
         $res['procesados']++;
         try {
-            $items = erpBuscarArticulo($url, $token, $almacen, (string) $p['nombre']);
+            $items = erpBuscarArticulo($url, $token, $almacen, (string) $p['codigo'], 'codigo');
         } catch (Throwable $e) {
             $res['errores']++;
             $res['detalle'][] = ['codigo' => $p['codigo'], 'nombre' => $p['nombre'], 'estado' => 'error', 'mensaje' => $e->getMessage()];
