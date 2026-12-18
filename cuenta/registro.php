@@ -167,20 +167,6 @@ require_once __DIR__ . '/../includes/header.php';
                             <input type="tel" name="celular" class="form-control" placeholder="999 999 999" value="<?= htmlspecialchars($_POST['celular'] ?? '') ?>" required>
                         </div>
                     </div>
-                    <div class="form-group">
-                        <label class="form-label">Dirección</label>
-                        <input type="text" name="direccion" class="form-control" placeholder="Av. Los Pinos 123" value="<?= htmlspecialchars($_POST['direccion'] ?? '') ?>">
-                    </div>
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
-                        <div class="form-group">
-                            <label class="form-label">Distrito</label>
-                            <input type="text" name="distrito" class="form-control" value="<?= htmlspecialchars($_POST['distrito'] ?? '') ?>">
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">Ciudad</label>
-                            <input type="text" name="ciudad" class="form-control" value="<?= htmlspecialchars($_POST['ciudad'] ?? 'Lima') ?>">
-                        </div>
-                    </div>
                     <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
                         <div class="form-group">
                             <label class="form-label">Contraseña <span style="color:var(--danger)">*</span></label>
