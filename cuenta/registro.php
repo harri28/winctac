@@ -155,7 +155,11 @@ require_once __DIR__ . '/../includes/header.php';
                     <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
                         <div class="form-group">
                             <label class="form-label">DNI / CE <span style="color:var(--danger)">*</span></label>
-                            <input type="text" name="dni" class="form-control" maxlength="15" inputmode="numeric" placeholder="8 dígitos" value="<?= htmlspecialchars($_POST['dni'] ?? '') ?>" required>
+                            <div style="display:flex;gap:6px">
+                                <input type="text" id="reg-dni" name="dni" class="form-control" maxlength="15" inputmode="numeric" placeholder="8 dígitos" value="<?= htmlspecialchars($_POST['dni'] ?? '') ?>" required style="flex:1">
+                                <button type="button" class="btn btn-secondary" onclick="buscarDniReniec(this)" style="white-space:nowrap"><i class="fas fa-search"></i> Buscar</button>
+                            </div>
+                            <div id="reg-dni-msg" class="form-hint" style="margin-top:6px"></div>
                         </div>
                         <div class="form-group">
                             <label class="form-label">Celular <span style="color:var(--danger)">*</span></label>
@@ -195,6 +199,36 @@ require_once __DIR__ . '/../includes/header.php';
                         <i class="fas fa-user-plus"></i> Crear cuenta
                     </button>
                 </form>
+
+                <script>
+                // Completa nombres, apellidos y fecha desde RENIEC (la consulta la hace el servidor).
+                async function buscarDniReniec(btn) {
+                    const dni = document.getElementById('reg-dni').value.replace(/\D/g, '');
+                    const msg = document.getElementById('reg-dni-msg');
+                    msg.style.color = 'var(--text-muted)';
+                    if (!/^\d{8}$/.test(dni)) { msg.style.color = 'var(--danger)'; msg.textContent = 'Ingresa un DNI de 8 dígitos.'; return; }
+                    btn.disabled = true;
+                    msg.textContent = 'Buscando en RENIEC…';
+                    try {
+                        const r = await fetch(window.BASE_URL + '/api/index.php?action=buscar_dni&dni=' + dni);
+                        const j = await r.json();
+                        if (!j.success) { msg.style.color = 'var(--danger)'; msg.textContent = j.error; return; }
+                        const d = j.data;
+                        const form = btn.closest('form');
+                        if (d.nombres) form.nombre.value = d.nombres;
+                        if (d.apellido_paterno) form.apellido_paterno.value = d.apellido_paterno;
+                        if (d.apellido_materno) form.apellido_materno.value = d.apellido_materno;
+                        if (d.fecha_nacimiento && /^\d{4}-\d{2}-\d{2}$/.test(d.fecha_nacimiento)) form.fecha_nacimiento.value = d.fecha_nacimiento;
+                        msg.style.color = '#166534';
+                        msg.textContent = 'Datos completados desde RENIEC. Revísalos antes de crear la cuenta.';
+                    } catch (e) {
+                        msg.style.color = 'var(--danger)';
+                        msg.textContent = 'No pudimos consultar el DNI. Completa tus datos a mano.';
+                    } finally {
+                        btn.disabled = false;
+                    }
+                }
+                </script>
 
                 <div style="text-align:center;margin-top:20px;font-size:.9rem;color:var(--text-muted)">
                     ¿Ya tienes cuenta? <a href="<?= BASE_URL ?>/cuenta/login">Inicia sesión</a>

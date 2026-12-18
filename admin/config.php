@@ -25,7 +25,7 @@ $numCategoriasReal = (int) $numCatStmt->fetchColumn();
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_config'])) {
     $fields = ['nombre_tienda','descripcion','whatsapp_numero','whatsapp_mensaje',
                'contacto_email','contacto_celular','color_primary',
-               'red_facebook','red_instagram','red_tiktok','red_youtube','red_linkedin','google_analytics_id'];
+               'red_facebook','red_instagram','red_tiktok','red_youtube','red_linkedin','google_analytics_id','factiliza_token'];
 
     $sets = implode(', ', array_map(fn($f) => "$f = :$f", $fields));
     $params = [];
@@ -307,6 +307,17 @@ $__rte = function (string $field, string $valor, int $minRows) {
             <input type="text" name="contacto_celular" class="form-control" placeholder="999999999" value="<?= htmlspecialchars($cfg['contacto_celular'] ?? '') ?>">
         </div>
         <div class="form-hint">Se muestran en el botón "Contáctanos" del pie de página</div>
+    </div>
+
+    <!-- Consulta de DNI (RENIEC vía Factiliza) -->
+    <div class="card">
+        <div class="card-title"><i class="fas fa-id-card"></i> Consulta de DNI (RENIEC)</div>
+        <div class="form-group" style="margin-bottom:0">
+            <label class="form-label">Token de Factiliza</label>
+            <input type="password" name="factiliza_token" class="form-control" autocomplete="off"
+                   value="<?= htmlspecialchars($cfg['factiliza_token'] ?? '') ?>" style="font-family:monospace">
+            <div class="form-hint">Lo usa el botón Buscar del registro para completar nombres y apellidos. No se muestra a los clientes.</div>
+        </div>
     </div>
 
     <!-- Google Analytics -->

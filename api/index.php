@@ -9,6 +9,8 @@ require_once __DIR__ . '/../includes/auth_cliente.php';
 require_once __DIR__ . '/../includes/puntos.php';
 require_once __DIR__ . '/../includes/identidad.php';   // clienteRegistrar() para "crear cuenta" en el checkout
 require_once __DIR__ . '/../includes/crm.php';         // define crmVincularCliente(): el alta vincula el DNI con el padrón CRM
+require_once __DIR__ . '/../includes/rate_limit.php';
+require_once __DIR__ . '/../includes/reniec.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
@@ -482,6 +484,20 @@ try {
             ]);
             break;
 
+        // ── CONSULTA DE DNI (RENIEC vía Factiliza): solo para completar el registro ──
+        // Límite por IP (20 consultas cada 15 min) porque cualquiera puede probar DNIs.
+        case 'buscar_dni': {
+            require_once __DIR__ . '/../includes/reniec.php';
+            $clave = loginClave('reniec-dni');
+            if ($bloqueado = loginBloqueado($pdo, $clave)) {
+                echo json_encode(['success' => false, 'error' => 'Demasiadas consultas. Intenta de nuevo en ' . ceil($bloqueado / 60) . ' minuto(s).']);
+                break;
+            }
+            registrarIntentoFallido($pdo, $clave, 20, 15);
+            $r = reniecConsultar($pdo, (string) ($_GET['dni'] ?? ''));
+            echo json_encode($r['ok'] ? ['success' => true, 'data' => $r['data']] : ['success' => false, 'error' => $r['error']]);
+            break;
+        }
         default:
             echo json_encode(['success' => false, 'error' => 'Acción no válida']);
     }

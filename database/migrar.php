@@ -541,6 +541,7 @@ $migraciones = [
 
     // Google Analytics 4: ID de medición (G-XXXXXXXXXX). Vacío = sin analítica.
     'config_google_analytics_id'    => "ALTER TABLE config ADD COLUMN IF NOT EXISTS google_analytics_id VARCHAR(30) NOT NULL DEFAULT ''",
+    'config_factiliza_token'        => "ALTER TABLE config ADD COLUMN IF NOT EXISTS factiliza_token TEXT NOT NULL DEFAULT ''",
 
     // Cliente: apellidos separados, fecha de nacimiento (como la API de fidelización) y código del ERP.
     'clientes_apellido_paterno'     => "ALTER TABLE clientes ADD COLUMN IF NOT EXISTS apellido_paterno VARCHAR(50) DEFAULT NULL",
