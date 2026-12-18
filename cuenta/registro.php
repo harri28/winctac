@@ -132,6 +132,11 @@ require_once __DIR__ . '/../includes/header.php';
                 <?php endif; ?>
 
                 <form method="POST">
+                    <div class="form-group">
+                        <label class="form-label">DNI / CE <span style="color:var(--danger)">*</span></label>
+                        <input type="text" id="reg-dni" name="dni" class="form-control" maxlength="15" inputmode="numeric" placeholder="Ingresa tu DNI (8 dígitos) para completar tus datos" value="<?= htmlspecialchars($_POST['dni'] ?? '') ?>" required autofocus>
+                        <div id="reg-dni-msg" class="form-hint" style="margin-top:6px"></div>
+                    </div>
                     <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
                         <div class="form-group">
                             <label class="form-label">Nombre <span style="color:var(--danger)">*</span></label>
@@ -154,21 +159,13 @@ require_once __DIR__ . '/../includes/header.php';
                     </div>
                     <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
                         <div class="form-group">
-                            <label class="form-label">DNI / CE <span style="color:var(--danger)">*</span></label>
-                            <div style="display:flex;gap:6px">
-                                <input type="text" id="reg-dni" name="dni" class="form-control" maxlength="15" inputmode="numeric" placeholder="8 dígitos" value="<?= htmlspecialchars($_POST['dni'] ?? '') ?>" required style="flex:1">
-                                <button type="button" class="btn btn-secondary" onclick="buscarDniReniec(this)" style="white-space:nowrap"><i class="fas fa-search"></i> Buscar</button>
-                            </div>
-                            <div id="reg-dni-msg" class="form-hint" style="margin-top:6px"></div>
+                            <label class="form-label">Correo electrónico <span style="color:var(--danger)">*</span></label>
+                            <input type="email" name="email" class="form-control" value="<?= htmlspecialchars($_POST['email'] ?? '') ?>" required>
                         </div>
                         <div class="form-group">
                             <label class="form-label">Celular <span style="color:var(--danger)">*</span></label>
                             <input type="tel" name="celular" class="form-control" placeholder="999 999 999" value="<?= htmlspecialchars($_POST['celular'] ?? '') ?>" required>
                         </div>
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label">Correo electrónico <span style="color:var(--danger)">*</span></label>
-                        <input type="email" name="email" class="form-control" value="<?= htmlspecialchars($_POST['email'] ?? '') ?>" required>
                     </div>
                     <div class="form-group">
                         <label class="form-label">Dirección</label>
@@ -201,32 +198,43 @@ require_once __DIR__ . '/../includes/header.php';
                 </form>
 
                 <script>
-                // Completa nombres, apellidos y fecha desde RENIEC (la consulta la hace el servidor).
-                async function buscarDniReniec(btn) {
-                    const dni = document.getElementById('reg-dni').value.replace(/\D/g, '');
+                // Al entrar a Nombre o a un apellido, se consulta el DNI en RENIEC (una vez por DNI)
+                // y se completan los campos vacíos. La consulta la hace el servidor.
+                let dniConsultado = '';
+                async function consultarDniReniec() {
+                    const dniInput = document.getElementById('reg-dni');
+                    const dni = dniInput.value.replace(/\D/g, '');
                     const msg = document.getElementById('reg-dni-msg');
+                    if (!/^\d{8}$/.test(dni) || dni === dniConsultado) return;
+                    dniConsultado = dni;
                     msg.style.color = 'var(--text-muted)';
-                    if (!/^\d{8}$/.test(dni)) { msg.style.color = 'var(--danger)'; msg.textContent = 'Ingresa un DNI de 8 dígitos.'; return; }
-                    btn.disabled = true;
                     msg.textContent = 'Buscando en RENIEC…';
                     try {
                         const r = await fetch(window.BASE_URL + '/api/index.php?action=buscar_dni&dni=' + dni);
                         const j = await r.json();
-                        if (!j.success) { msg.style.color = 'var(--danger)'; msg.textContent = j.error; return; }
+                        if (!j.success) {
+                            dniConsultado = '';
+                            msg.style.color = 'var(--danger)';
+                            msg.textContent = j.error;
+                            return;
+                        }
                         const d = j.data;
-                        const form = btn.closest('form');
-                        if (d.nombres) form.nombre.value = d.nombres;
-                        if (d.apellido_paterno) form.apellido_paterno.value = d.apellido_paterno;
-                        if (d.apellido_materno) form.apellido_materno.value = d.apellido_materno;
-                        if (d.fecha_nacimiento && /^\d{4}-\d{2}-\d{2}$/.test(d.fecha_nacimiento)) form.fecha_nacimiento.value = d.fecha_nacimiento;
+                        const form = dniInput.form;
+                        if (d.nombres && !form.nombre.value) form.nombre.value = d.nombres;
+                        if (d.apellido_paterno && !form.apellido_paterno.value) form.apellido_paterno.value = d.apellido_paterno;
+                        if (d.apellido_materno && !form.apellido_materno.value) form.apellido_materno.value = d.apellido_materno;
+                        if (d.fecha_nacimiento && /^\d{4}-\d{2}-\d{2}$/.test(d.fecha_nacimiento) && !form.fecha_nacimiento.value) form.fecha_nacimiento.value = d.fecha_nacimiento;
                         msg.textContent = '';
                     } catch (e) {
+                        dniConsultado = '';
                         msg.style.color = 'var(--danger)';
                         msg.textContent = 'No pudimos consultar el DNI. Completa tus datos a mano.';
-                    } finally {
-                        btn.disabled = false;
                     }
                 }
+                ['nombre', 'apellido_paterno', 'apellido_materno'].forEach(function (n) {
+                    const el = document.querySelector('input[name="' + n + '"]');
+                    if (el) el.addEventListener('focus', consultarDniReniec);
+                });
                 </script>
 
                 <div style="text-align:center;margin-top:20px;font-size:.9rem;color:var(--text-muted)">
