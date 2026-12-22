@@ -194,7 +194,7 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
                 <?php endif; ?>
 
-                <form method="POST">
+                <form method="POST" id="form-registro" autocomplete="off">
                     <div class="form-group">
                         <label class="form-label">DNI / CE <span style="color:var(--danger)">*</span></label>
                         <input type="text" id="reg-dni" name="dni" class="form-control" maxlength="15" inputmode="numeric" placeholder="Ingresa tu DNI (8 dígitos) para completar tus datos" value="<?= $v('dni') ?>" required<?= $bloquear ?> <?= $paso === 'datos' ? 'autofocus' : '' ?>>
@@ -316,4 +316,15 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 </div>
 
+<script>
+// Al recargar (F5), el navegador rellena los campos con lo último escrito. Solo en ese
+// caso, y fuera del paso del código, se vacía el formulario. Un error de validación
+// (navegación normal tras enviar) conserva los datos.
+window.addEventListener('pageshow', function () {
+    var nav = performance.getEntriesByType('navigation')[0];
+    var recargada = nav && nav.type === 'reload';
+    var f = document.getElementById('form-registro');
+    if (f && recargada && !f.querySelector('[name="codigo"]')) f.reset();
+});
+</script>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>
