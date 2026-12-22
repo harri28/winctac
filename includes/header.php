@@ -41,11 +41,9 @@ $navItems = [
     ['nosotros',             BASE_URL . '/nosotros',             'Nosotros'],
     ['catalogo',             BASE_URL . '/catalogo',             'Catálogo'],
 ];
-if (!empty($cfg['puntos_activo'])) {
-    // Cliente logueado: el menú va directo a "Mis puntos"; sin sesión, a la presentación del programa.
-    $navItems[] = clienteLogueado()
-        ? ['puntos', BASE_URL . '/cuenta/puntos', 'Mis puntos']
-        : ['puntos', BASE_URL . '/programa-puntos', 'Programa de puntos'];
+// Sin sesión, la barra muestra el programa. Con sesión, no hay pestaña de puntos: están en "Mi cuenta".
+if (!empty($cfg['puntos_activo']) && !clienteLogueado()) {
+    $navItems[] = ['puntos', BASE_URL . '/programa-puntos', 'Programa de puntos'];
 }
 $navItems[] = ['trabaja-con-nosotros', BASE_URL . '/trabaja-con-nosotros', 'Trabaja con nosotros'];
 $navItems[] = ['contacto',             BASE_URL . '/contacto',             'Contacto'];
