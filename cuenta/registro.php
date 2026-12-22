@@ -119,6 +119,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'apellido_materno' => $materno,
                     'fecha_nacimiento' => $fecha,
                     'email'            => $email,
+                    'celular'          => preg_replace('/[\s.\-()]+/', '', (string) ($_POST['celular'] ?? '')),
                     'password'         => $pass,
                 ]);
                 if (!$erp['ok']) {

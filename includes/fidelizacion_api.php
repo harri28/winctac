@@ -76,6 +76,7 @@ function fidRegistrarCliente(PDO $pdo, array $d): array {
         'ApellidoMaterno' => $d['apellido_materno'],
         'FechaNacimiento' => $d['fecha_nacimiento'],
         'Correo'          => $d['email'],
+        'Celular'         => $d['celular'] ?? '',
         'Contrasena'      => $d['password'],
     ]);
     if (!$r['ok']) {
