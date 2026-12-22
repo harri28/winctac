@@ -52,7 +52,8 @@ function redirectInterno(?string $url): string {
         || ($url[0] === '/' && !preg_match('#^/[/\\\\]#', $url)))) {
         return $url;
     }
-    return BASE_URL . '/';
+    // Sin destino explícito, después de ingresar o registrarse se va al catálogo.
+    return BASE_URL . '/catalogo';
 }
 
 function loginCliente(array $cliente): void {
