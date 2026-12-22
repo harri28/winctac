@@ -71,6 +71,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_config'])) {
     $params['portal_stat_categorias'] = trim(mb_substr($_POST['portal_stat_categorias'] ?? '', 0, 20));
     $params['portal_direccion']       = trim(mb_substr($_POST['portal_direccion'] ?? '', 0, 300));
 
+    // Fotos de "Nuestra historia" (dos): mismas reglas que la portada
+    foreach ([1, 2] as $n) {
+        $campoFoto = 'foto_historia_' . $n;
+        if (!empty($_FILES[$campoFoto]['tmp_name'])) {
+            $ext = strtolower(pathinfo($_FILES[$campoFoto]['name'], PATHINFO_EXTENSION));
+            if (in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+                $fname = 'portal_historia_' . $n . '_' . time() . '.' . $ext;
+                if (!is_dir(UPLOADS_PATH)) mkdir(UPLOADS_PATH, 0775, true);
+                if (move_uploaded_file($_FILES[$campoFoto]['tmp_name'], UPLOADS_PATH . '/' . $fname)) {
+                    $sets .= ', portal_foto_' . $n . '_path = :portal_foto_' . $n . '_path';
+                    $params['portal_foto_' . $n . '_path'] = $fname;
+                }
+            }
+        }
+    }
+
     // Imagen de portada de "Nosotros"
     if (!empty($_FILES['hero']['tmp_name'])) {
         $ext = strtolower(pathinfo($_FILES['hero']['name'], PATHINFO_EXTENSION));
@@ -275,6 +291,17 @@ $__rte = function (string $field, string $valor, int $minRows) {
             <label class="form-label">¿Quiénes somos?</label>
             <?php $__rte('historia', $cfg['portal_historia'] ?? '', 4) ?>
         </div>
+
+        <?php foreach ([1, 2] as $n): $campoPath = $cfg['portal_foto_' . $n . '_path'] ?? ''; ?>
+        <div class="form-group">
+            <label class="form-label">Foto <?= $n ?> de "Nuestra historia"</label>
+            <?php if ($campoPath !== '' && file_exists(UPLOADS_PATH . '/' . $campoPath)): ?>
+            <img src="<?= UPLOADS_URL ?>/<?= htmlspecialchars($campoPath) ?>" alt="Foto <?= $n ?> actual" style="max-width:100%;max-height:180px;border-radius:var(--radius);display:block;margin-bottom:8px">
+            <?php endif; ?>
+            <input type="file" name="foto_historia_<?= $n ?>" class="form-control" accept="image/jpeg,image/png,image/webp">
+            <div class="form-hint">Se muestra junto al texto "¿Quiénes somos?" en la página Nosotros. Sube una nueva para reemplazarla.</div>
+        </div>
+        <?php endforeach; ?>
 
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0 16px">
             <div class="form-group">

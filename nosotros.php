@@ -74,6 +74,24 @@ if (!empty($cfg['puntos_activo']) && clienteLogueado()) {
         <div style="font-size:.9rem;color:var(--text-muted);line-height:1.7"><?= renderRichText($cfg['portal_historia'] ?? '') ?></div>
     </div>
 
+    <?php
+        // Fotos de "Nuestra historia": solo las que existen en la carpeta de subidas.
+        $fotosHistoria = [];
+        foreach ([1, 2] as $n) {
+            $ruta = $cfg['portal_foto_' . $n . '_path'] ?? '';
+            if ($ruta !== '' && file_exists(UPLOADS_PATH . '/' . $ruta)) {
+                $fotosHistoria[] = UPLOADS_URL . '/' . htmlspecialchars($ruta);
+            }
+        }
+    ?>
+    <?php if ($fotosHistoria): ?>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:20px">
+        <?php foreach ($fotosHistoria as $url): ?>
+        <img src="<?= $url ?>" alt="Nuestra historia" loading="lazy" style="width:100%;height:280px;object-fit:cover;border-radius:var(--radius)">
+        <?php endforeach; ?>
+    </div>
+    <?php endif; ?>
+
     <div class="corp-action-cards">
         <div class="corp-action-card">
             <div class="corp-action-icon"><i class="fas fa-briefcase"></i></div>
