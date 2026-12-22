@@ -69,14 +69,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($accion === 'enviar_codigo') {
         // Si viene del paso del código (el campo "codigo" existe ahí), un error vuelve a ese paso.
         $paso = isset($_POST['codigo']) ? 'codigo' : 'datos';
-        // Límite de envíos por IP (evita usar el formulario para enviar correos masivos).
-        $clave = loginClave('codigo-correo');
-        if ($bloqueado = loginBloqueado($pdo, $clave)) {
-            $error = 'Demasiadas solicitudes. Intenta de nuevo en ' . ceil($bloqueado / 60) . ' minuto(s).';
-        } elseif ($dupError = registroDuplicados($pdo, $dni, $email)) {
+        // Sin límite por IP (se quitó a pedido). Sigue el límite de un código por minuto por correo.
+        if ($dupError = registroDuplicados($pdo, $dni, $email)) {
             $error = $dupError;
         } else {
-            registrarIntentoFallido($pdo, $clave, 10, 15);
             $envio = verificacionCorreoEnviar($pdo, $email, trim((string) ($_POST['nombre'] ?? '')));
             if ($envio['ok']) {
                 $paso = 'codigo';
