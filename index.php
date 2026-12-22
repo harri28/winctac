@@ -71,7 +71,7 @@ $redes  = redesSociales($cfg);
             <p><?= htmlspecialchars($historia) ?></p>
             <?php endif; ?>
             <div class="home-about-links">
-                <a href="<?= BASE_URL ?>/nosotros" class="btn btn-outline"><i class="fas fa-arrow-right"></i> Misión, visión e historia</a>
+                <a href="<?= BASE_URL ?>/nosotros" class="btn btn-outline"><i class="fas fa-arrow-right"></i> Ver más</a>
                 <a href="<?= BASE_URL ?>/trabaja-con-nosotros" class="btn btn-secondary"><i class="fas fa-briefcase"></i> Trabaja con nosotros</a>
             </div>
         </div>
