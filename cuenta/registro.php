@@ -160,9 +160,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+// Post/Redirect/Get: el resultado de un POST se guarda en sesión y se muestra en un GET.
+// Así recargar la página no reenvía el formulario y los datos aparecen una sola vez.
+$flash = $_SESSION['reg_flash'] ?? null;
+unset($_SESSION['reg_flash']);
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $_SESSION['reg_flash'] = [
+        'error'   => $error,
+        'paso'    => $paso,
+        'valores' => array_diff_key($_POST, ['password' => 1, 'password2' => 1]),
+    ];
+    header('Location: ' . $_SERVER['REQUEST_URI']);
+    exit;
+}
+if ($flash) {
+    $error   = (string) $flash['error'];
+    $paso    = (string) $flash['paso'];
+    $valores = (array) $flash['valores'];
+} else {
+    $valores = [];
+}
+
 // En los pasos 2 y 3 los datos personales quedan bloqueados (ya verificados).
 $bloquear = $paso !== 'datos' ? ' readonly' : '';
-$v = fn (string $k) => htmlspecialchars((string) ($_POST[$k] ?? ''));
+$v = fn (string $k) => htmlspecialchars((string) ($valores[$k] ?? ''));
 
 $pageTitle  = 'Crear Cuenta';
 $currentPage = 'registro';
