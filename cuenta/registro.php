@@ -250,18 +250,18 @@ require_once __DIR__ . '/../includes/header.php';
                     </div>
                     <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
                         <div class="form-group">
-                            <label class="form-label">Correo electrónico <span style="color:var(--danger)">*</span></label>
-                            <input type="email" name="email" class="form-control" value="<?= $v('email') ?>" required<?= $bloquear ?>>
-                        </div>
-                        <div class="form-group">
                             <label class="form-label">Celular <span style="color:var(--danger)">*</span></label>
                             <input type="tel" name="celular" class="form-control" placeholder="999 999 999" value="<?= $v('celular') ?>" required<?= $bloquear ?>>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Correo electrónico <span style="color:var(--danger)">*</span></label>
+                            <input type="email" id="reg-email" name="email" class="form-control" value="<?= $v('email') ?>" required<?= $bloquear ?>>
                         </div>
                     </div>
                     <?php endif; ?>
 
                     <?php if ($paso === 'datos'): ?>
-                    <button type="submit" name="accion" value="enviar_codigo" class="btn btn-primary btn-full btn-lg" style="margin-top:8px">
+                    <button type="submit" id="btn-verificar" name="accion" value="enviar_codigo" class="btn btn-primary btn-full btn-lg" style="margin-top:8px"<?= $v('email') === '' ? ' disabled' : '' ?>>
                         <i class="fas fa-envelope"></i> Verificar por correo
                     </button>
 
@@ -354,6 +354,20 @@ window.addEventListener('pageshow', function () {
     var recargada = nav && nav.type === 'reload';
     var f = document.getElementById('form-registro');
     if (f && recargada && !f.querySelector('[name="codigo"]')) f.reset();
+    activarBotonVerificar();
+});
+
+// "Verificar por correo" solo se activa con un correo con formato válido.
+function activarBotonVerificar() {
+    var email = document.getElementById('reg-email');
+    var boton = document.getElementById('btn-verificar');
+    if (!email || !boton) return;
+    boton.disabled = !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim());
+}
+document.addEventListener('DOMContentLoaded', function () {
+    var email = document.getElementById('reg-email');
+    if (email) email.addEventListener('input', activarBotonVerificar);
+    activarBotonVerificar();
 });
 </script>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>
