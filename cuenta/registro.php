@@ -216,6 +216,17 @@ require_once __DIR__ . '/../includes/header.php';
                 <?php endif; ?>
 
                 <form method="POST" id="form-registro" autocomplete="off">
+                    <?php if ($paso === 'clave'): ?>
+                    <?php /* Paso de contraseña: solo se muestra el correo. Los datos personales
+                             viajan en campos ocultos para que el servidor los vuelva a validar. */ ?>
+                    <div class="form-group">
+                        <label class="form-label">Correo electrónico</label>
+                        <input type="email" class="form-control" value="<?= $v('email') ?>" readonly>
+                    </div>
+                    <?php foreach (['dni', 'nombre', 'apellido_paterno', 'apellido_materno', 'fecha_nacimiento', 'email', 'celular'] as $campo): ?>
+                    <input type="hidden" name="<?= $campo ?>" value="<?= $v($campo) ?>">
+                    <?php endforeach; ?>
+                    <?php else: ?>
                     <div class="form-group">
                         <label class="form-label">DNI / CE <span style="color:var(--danger)">*</span></label>
                         <input type="text" id="reg-dni" name="dni" class="form-control" maxlength="15" inputmode="numeric" placeholder="Ingresa tu DNI (8 dígitos) para completar tus datos" value="<?= $v('dni') ?>" required<?= $bloquear ?> <?= $paso === 'datos' ? 'autofocus' : '' ?>>
@@ -251,6 +262,7 @@ require_once __DIR__ . '/../includes/header.php';
                             <input type="tel" name="celular" class="form-control" placeholder="999 999 999" value="<?= $v('celular') ?>" required<?= $bloquear ?>>
                         </div>
                     </div>
+                    <?php endif; ?>
 
                     <?php if ($paso === 'datos'): ?>
                     <button type="submit" name="accion" value="enviar_codigo" class="btn btn-primary btn-full btn-lg" style="margin-top:8px">
