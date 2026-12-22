@@ -28,3 +28,6 @@ Thumbs.db
 
 # Infra notes referencing a second, unrelated VPS (other clients' projects) — repo is public
 reglas-del-negocio.md
+
+# Manual de correos (documento de aprendizaje local, puede contener datos sensibles de configuración)
+docs/manual-correos.md

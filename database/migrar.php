@@ -543,6 +543,19 @@ $migraciones = [
     'config_google_analytics_id'    => "ALTER TABLE config ADD COLUMN IF NOT EXISTS google_analytics_id VARCHAR(30) NOT NULL DEFAULT ''",
     'config_factiliza_token'        => "ALTER TABLE config ADD COLUMN IF NOT EXISTS factiliza_token TEXT NOT NULL DEFAULT ''",
 
+    // Verificación del correo en el registro: código de 6 dígitos guardado cifrado.
+    'verificaciones_correo_table'   => "CREATE TABLE IF NOT EXISTS verificaciones_correo (
+        id SERIAL PRIMARY KEY,
+        tienda_id INTEGER NOT NULL REFERENCES tiendas(id),
+        email VARCHAR(150) NOT NULL,
+        codigo_hash VARCHAR(255) NOT NULL,
+        intentos INTEGER NOT NULL DEFAULT 0,
+        expira_at TIMESTAMP NOT NULL,
+        usado_at TIMESTAMP DEFAULT NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT NOW()
+    )",
+    'verificaciones_correo_idx'     => "CREATE INDEX IF NOT EXISTS verificaciones_correo_email_idx ON verificaciones_correo (tienda_id, email, created_at)",
+
     // Cliente: apellidos separados, fecha de nacimiento (como la API de fidelización) y código del ERP.
     'clientes_apellido_paterno'     => "ALTER TABLE clientes ADD COLUMN IF NOT EXISTS apellido_paterno VARCHAR(50) DEFAULT NULL",
     'clientes_apellido_materno'     => "ALTER TABLE clientes ADD COLUMN IF NOT EXISTS apellido_materno VARCHAR(50) DEFAULT NULL",

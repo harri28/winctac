@@ -2,6 +2,11 @@
 // Todo lo que pueda terminar en header('Location: ...') debe resolverse
 // ANTES de includes/header.php: ese archivo ya imprime HTML, así que un
 // redirect después fallaría en silencio (headers already sent).
+//
+// Registro en 3 pasos:
+//   1) datos       → botón "Verificar": valida datos y envía un código al correo.
+//   2) codigo      → el cliente escribe el código de 6 dígitos.
+//   3) clave       → con el correo verificado: contraseña y "Crear cuenta" (ERP + cuenta local).
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../includes/auth_cliente.php';
 require_once __DIR__ . '/../config/database.php';
@@ -9,104 +14,154 @@ require_once __DIR__ . '/../includes/puntos.php';
 require_once __DIR__ . '/../includes/identidad.php';
 require_once __DIR__ . '/../includes/crm.php';   // define crmVincularCliente(): el alta vincula el DNI con el padrón CRM
 require_once __DIR__ . '/../includes/fidelizacion_api.php';
+require_once __DIR__ . '/../includes/correo.php';
+require_once __DIR__ . '/../includes/rate_limit.php';
 
 if (clienteLogueado()) { header('Location: ' . BASE_URL . '/'); exit; }
 
-$error = '';
-$success = false;
+// Valida los datos personales (sin contraseña). Devuelve null si están bien.
+function registroValidarDatos(array $p): ?string {
+    $nombre  = trim((string) ($p['nombre'] ?? ''));
+    $paterno = trim((string) ($p['apellido_paterno'] ?? ''));
+    $materno = trim((string) ($p['apellido_materno'] ?? ''));
+    $fecha   = trim((string) ($p['fecha_nacimiento'] ?? ''));
+    $email   = trim((string) ($p['email'] ?? ''));
+    $dni     = normalizarDocumento($p['dni'] ?? '');
+    $celular = preg_replace('/[\s.\-()]+/', '', (string) ($p['celular'] ?? ''));
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $pdo = getDB();
-    $paterno = trim((string) ($_POST['apellido_paterno'] ?? ''));
-    $materno = trim((string) ($_POST['apellido_materno'] ?? ''));
-    $fecha   = trim((string) ($_POST['fecha_nacimiento'] ?? ''));
-    $pass    = (string) ($_POST['password'] ?? '');
-    $dni     = normalizarDocumento($_POST['dni'] ?? '');
-    $email   = trim((string) ($_POST['email'] ?? ''));
-
-    // Reglas de la cuenta (la API de fidelización exige 8 a 12 caracteres).
+    if ($nombre === '') return 'Completa tu nombre.';
+    if ($paterno === '' || $materno === '') return 'Completa tus dos apellidos.';
     $fechaOk = preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha)
         && checkdate((int) substr($fecha, 5, 2), (int) substr($fecha, 8, 2), (int) substr($fecha, 0, 4))
         && $fecha <= date('Y-m-d');
-    $passOk  = (bool) preg_match('/^(?=.*[A-Za-z])(?=.*\d)\S{8,12}$/', $pass);
+    if (!$fechaOk) return 'Ingresa una fecha de nacimiento válida.';
+    if (!preg_match('/^\d{8}$/', $dni)) return 'El programa de puntos requiere un DNI de 8 dígitos.';
+    if (!preg_match('/^\+?\d{9,15}$/', $celular)) return 'Ingresa un número de celular válido.';
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return 'El correo electrónico no es válido.';
+    return null;
+}
 
-    if ($paterno === '' || $materno === '') {
-        $error = 'Completa tus dos apellidos.';
-    } elseif (!$fechaOk) {
-        $error = 'Ingresa una fecha de nacimiento válida.';
-    } elseif (!$passOk) {
-        $error = 'La contraseña debe tener entre 8 y 12 caracteres, con al menos una letra y un número, y sin espacios.';
-    } elseif (($errDatos = clienteValidarDatos([
-        'nombre'    => $_POST['nombre'] ?? '',
-        'dni'       => $_POST['dni'] ?? '',
-        'email'     => $email,
-        'celular'   => $_POST['celular'] ?? '',
-        'password'  => $pass,
-        'password2' => $_POST['password2'] ?? '',
-    ])) !== null) {
-        // Mismas reglas que la cuenta local: si fallan, el ERP no se toca.
+// Revisa que el DNI y el correo no estén ya registrados (ERP y nuestra base).
+function registroDuplicados(PDO $pdo, string $dni, string $email): ?string {
+    $vDni = fidValidarDni($pdo, $dni);
+    if (!$vDni['ok']) return 'No pudimos validar tu DNI en este momento. Intenta más tarde.';
+    if ($vDni['registrado']) return 'Tu DNI ya está registrado en el programa de puntos. Inicia sesión con tu DNI y tu contraseña.';
+
+    $dup = $pdo->prepare('SELECT 1 FROM clientes WHERE email = ? OR (dni <> \'\' AND UPPER(regexp_replace(dni, \'[\s.\-]\', \'\', \'g\')) = ?)');
+    $dup->execute([$email, $dni]);
+    if ($dup->fetch()) return 'Ya existe una cuenta con ese correo o DNI. Inicia sesión.';
+    return null;
+}
+
+$pdo    = getDB();
+$error  = '';
+$paso   = 'datos';   // datos → codigo → clave
+$accion = $_POST['accion'] ?? '';
+$email  = trim((string) ($_POST['email'] ?? ''));
+$dni    = normalizarDocumento($_POST['dni'] ?? '');
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $errDatos = registroValidarDatos($_POST);
+
+    if ($errDatos !== null) {
         $error = $errDatos;
-    } elseif (!preg_match('/^\d{8}$/', $dni)) {
-        // La API de puntos solo acepta DNI de 8 dígitos (CE no se registra allí).
-        $error = 'El programa de puntos requiere un DNI de 8 dígitos.';
-    } elseif (($vDni = fidValidarDni($pdo, $dni)) && (!$vDni['ok'] || $vDni['registrado'])) {
-        // El DNI ya está en el programa de puntos (o el ERP no responde): no se vuelve a registrar.
-        $error = $vDni['ok']
-            ? 'Tu DNI ya está registrado en el programa de puntos. Inicia sesión con tu DNI y tu contraseña.'
-            : 'No pudimos validar tu DNI en este momento. Intenta más tarde.';
-    } else {
-        // Antes de hablar con el ERP: si el correo o el DNI ya existen en nuestra base, no se registra.
-        $dup = $pdo->prepare('SELECT 1 FROM clientes WHERE email = ? OR (dni <> \'\' AND UPPER(regexp_replace(dni, \'[\s.\-]\', \'\', \'g\')) = ?)');
-        $dup->execute([$email, $dni]);
-        if ($dup->fetch()) {
-            $error = 'Ya existe una cuenta con ese correo o DNI. Inicia sesión.';
+
+    } elseif ($accion === 'enviar_codigo') {
+        // Límite de envíos por IP (evita usar el formulario para enviar correos masivos).
+        $clave = loginClave('codigo-correo');
+        if ($bloqueado = loginBloqueado($pdo, $clave)) {
+            $error = 'Demasiadas solicitudes. Intenta de nuevo en ' . ceil($bloqueado / 60) . ' minuto(s).';
+        } elseif ($dupError = registroDuplicados($pdo, $dni, $email)) {
+            $error = $dupError;
         } else {
-            // 1) El ERP registra al cliente. Si no acepta, no se crea nada en nuestra base.
-            $erp = fidRegistrarCliente($pdo, [
-                'dni'             => $dni,
-                'nombre'          => trim((string) ($_POST['nombre'] ?? '')),
-                'apellido_paterno' => $paterno,
-                'apellido_materno' => $materno,
-                'fecha_nacimiento' => $fecha,
-                'email'           => $email,
-                'password'        => $pass,
-            ]);
-            if (!$erp['ok']) {
-                $error = $erp['error'];
+            registrarIntentoFallido($pdo, $clave, 10, 15);
+            $envio = verificacionCorreoEnviar($pdo, $email, trim((string) ($_POST['nombre'] ?? '')));
+            if ($envio['ok']) {
+                $paso = 'codigo';
             } else {
-                // 2) Cuenta local con todos los datos del formulario y el código del ERP.
-                $r = clienteRegistrar($pdo, [
-                    'nombre'           => $_POST['nombre'] ?? '',
+                $error = $envio['error'];
+            }
+        }
+
+    } elseif ($accion === 'confirmar_codigo') {
+        $paso = 'codigo';
+        $r = verificacionCorreoConfirmar($pdo, $email, trim((string) ($_POST['codigo'] ?? '')));
+        if ($r['ok']) {
+            $_SESSION['correo_verificado'] = ['email' => $email, 'hasta' => time() + 1800];
+            $paso = 'clave';
+        } else {
+            $error = $r['error'];
+        }
+
+    } elseif ($accion === 'crear') {
+        $paso = 'clave';
+        $ver = $_SESSION['correo_verificado'] ?? null;
+        if (!$ver || $ver['email'] !== $email || $ver['hasta'] < time()) {
+            $paso  = 'datos';
+            $error = 'Tu correo no está verificado o la verificación venció. Vuelve a verificarlo.';
+        } else {
+            $pass   = (string) ($_POST['password'] ?? '');
+            $pass2  = (string) ($_POST['password2'] ?? '');
+            $paterno = trim((string) ($_POST['apellido_paterno'] ?? ''));
+            $materno = trim((string) ($_POST['apellido_materno'] ?? ''));
+            $fecha   = trim((string) ($_POST['fecha_nacimiento'] ?? ''));
+
+            if (!preg_match('/^(?=.*[A-Za-z])(?=.*\d)\S{8,12}$/', $pass)) {
+                $error = 'La contraseña debe tener entre 8 y 12 caracteres, con al menos una letra y un número, y sin espacios.';
+            } elseif ($pass !== $pass2) {
+                $error = 'Las contraseñas no coinciden.';
+            } elseif ($dupError = registroDuplicados($pdo, $dni, $email)) {
+                $error = $dupError;
+            } else {
+                // 1) El ERP registra al cliente. Si no acepta, no se crea nada en nuestra base.
+                $erp = fidRegistrarCliente($pdo, [
+                    'dni'              => $dni,
+                    'nombre'           => trim((string) ($_POST['nombre'] ?? '')),
                     'apellido_paterno' => $paterno,
                     'apellido_materno' => $materno,
                     'fecha_nacimiento' => $fecha,
-                    'codigo_erp'       => $erp['codigo'],
-                    'dni'              => $_POST['dni'] ?? '',
                     'email'            => $email,
-                    'celular'          => $_POST['celular'] ?? '',
-                    'direccion'        => $_POST['direccion'] ?? '',
-                    'distrito'         => $_POST['distrito'] ?? '',
-                    'ciudad'           => $_POST['ciudad'] ?? 'Lima',
                     'password'         => $pass,
-                    'password2'        => $_POST['password2'] ?? '',
                 ]);
-                if ($r['ok']) {
-                    loginCliente($r['cliente']);
-                    // Tarjeta de bienvenida con el resultado que devuelve el ERP (sin cálculos propios).
-                    // Va aparte del aviso del CRM para que uno no reemplace al otro.
-                    $_SESSION['bienvenida_fid'] = ['codigo' => $erp['codigo'], 'puntos' => (int) $erp['puntos']];
-                    // Solo el aviso: ningún monto ni punto del CRM hasta validar la identidad
-                    if ($aviso = crmMensajeCliente($pdo, (int) $r['cliente']['id'])) setFlashToast($aviso, 'info');
-                    header('Location: ' . redirectInterno($_GET['redirect'] ?? null));
-                    exit;
+                if (!$erp['ok']) {
+                    $error = $erp['error'];
+                } else {
+                    // 2) Cuenta local con los datos del formulario y el código del ERP.
+                    $r = clienteRegistrar($pdo, [
+                        'nombre'           => $_POST['nombre'] ?? '',
+                        'apellido_paterno' => $paterno,
+                        'apellido_materno' => $materno,
+                        'fecha_nacimiento' => $fecha,
+                        'codigo_erp'       => $erp['codigo'],
+                        'dni'              => $_POST['dni'] ?? '',
+                        'email'            => $email,
+                        'celular'          => $_POST['celular'] ?? '',
+                        'password'         => $pass,
+                        'password2'        => $pass2,
+                    ]);
+                    if ($r['ok']) {
+                        unset($_SESSION['correo_verificado']);
+                        loginCliente($r['cliente']);
+                        // Tarjeta de bienvenida con el resultado que devuelve el ERP (sin cálculos propios).
+                        $_SESSION['bienvenida_fid'] = ['codigo' => $erp['codigo'], 'puntos' => (int) $erp['puntos']];
+                        // Solo el aviso: ningún monto ni punto del CRM hasta validar la identidad
+                        if ($aviso = crmMensajeCliente($pdo, (int) $r['cliente']['id'])) setFlashToast($aviso, 'info');
+                        header('Location: ' . redirectInterno($_GET['redirect'] ?? null));
+                        exit;
+                    }
+                    // Caso raro: el ERP ya tiene al cliente y nuestra base no pudo guardarlo.
+                    error_log('[registro] ERP registró ' . $erp['codigo'] . ' pero la cuenta local falló: ' . $r['error']);
+                    $error = $r['error'];
                 }
-                // Caso raro: el ERP ya tiene al cliente y nuestra base no pudo guardarlo.
-                error_log('[registro] ERP registró ' . $erp['codigo'] . ' pero la cuenta local falló: ' . $r['error']);
-                $error = $r['error'];
             }
         }
     }
 }
+
+// En los pasos 2 y 3 los datos personales quedan bloqueados (ya verificados).
+$bloquear = $paso !== 'datos' ? ' readonly' : '';
+$v = fn (string $k) => htmlspecialchars((string) ($_POST[$k] ?? ''));
+
 $pageTitle  = 'Crear Cuenta';
 $currentPage = 'registro';
 require_once __DIR__ . '/../includes/header.php';
@@ -131,42 +186,67 @@ require_once __DIR__ . '/../includes/header.php';
                 <div class="alert alert-error"><?= htmlspecialchars($error) ?></div>
                 <?php endif; ?>
 
+                <?php if ($paso === 'codigo'): ?>
+                <div class="alert" style="background:var(--primary-bg);color:var(--text);font-size:.85rem;border-left:4px solid var(--primary)">
+                    Enviamos un código de 6 dígitos a <strong><?= $v('email') ?></strong>. Revisa también la carpeta de spam.
+                </div>
+                <?php endif; ?>
+
                 <form method="POST">
                     <div class="form-group">
                         <label class="form-label">DNI / CE <span style="color:var(--danger)">*</span></label>
-                        <input type="text" id="reg-dni" name="dni" class="form-control" maxlength="15" inputmode="numeric" placeholder="Ingresa tu DNI (8 dígitos) para completar tus datos" value="<?= htmlspecialchars($_POST['dni'] ?? '') ?>" required autofocus>
+                        <input type="text" id="reg-dni" name="dni" class="form-control" maxlength="15" inputmode="numeric" placeholder="Ingresa tu DNI (8 dígitos) para completar tus datos" value="<?= $v('dni') ?>" required<?= $bloquear ?> <?= $paso === 'datos' ? 'autofocus' : '' ?>>
                         <div id="reg-dni-msg" class="form-hint" style="margin-top:6px"></div>
                     </div>
                     <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
                         <div class="form-group">
                             <label class="form-label">Nombre <span style="color:var(--danger)">*</span></label>
-                            <input type="text" name="nombre" class="form-control" value="<?= htmlspecialchars($_POST['nombre'] ?? '') ?>" required>
+                            <input type="text" name="nombre" class="form-control" value="<?= $v('nombre') ?>" required<?= $bloquear ?>>
                         </div>
                         <div class="form-group">
                             <label class="form-label">Apellido paterno <span style="color:var(--danger)">*</span></label>
-                            <input type="text" name="apellido_paterno" class="form-control" maxlength="50" value="<?= htmlspecialchars($_POST['apellido_paterno'] ?? '') ?>" required>
+                            <input type="text" name="apellido_paterno" class="form-control" maxlength="50" value="<?= $v('apellido_paterno') ?>" required<?= $bloquear ?>>
                         </div>
                     </div>
                     <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
                         <div class="form-group">
                             <label class="form-label">Apellido materno <span style="color:var(--danger)">*</span></label>
-                            <input type="text" name="apellido_materno" class="form-control" maxlength="50" value="<?= htmlspecialchars($_POST['apellido_materno'] ?? '') ?>" required>
+                            <input type="text" name="apellido_materno" class="form-control" maxlength="50" value="<?= $v('apellido_materno') ?>" required<?= $bloquear ?>>
                         </div>
                         <div class="form-group">
                             <label class="form-label">Fecha de nacimiento <span style="color:var(--danger)">*</span></label>
-                            <input type="date" name="fecha_nacimiento" class="form-control" max="<?= date('Y-m-d') ?>" value="<?= htmlspecialchars($_POST['fecha_nacimiento'] ?? '') ?>" required>
+                            <input type="date" name="fecha_nacimiento" class="form-control" max="<?= date('Y-m-d') ?>" value="<?= $v('fecha_nacimiento') ?>" required<?= $bloquear ?>>
                         </div>
                     </div>
                     <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
                         <div class="form-group">
                             <label class="form-label">Correo electrónico <span style="color:var(--danger)">*</span></label>
-                            <input type="email" name="email" class="form-control" value="<?= htmlspecialchars($_POST['email'] ?? '') ?>" required>
+                            <input type="email" name="email" class="form-control" value="<?= $v('email') ?>" required<?= $bloquear ?>>
                         </div>
                         <div class="form-group">
                             <label class="form-label">Celular <span style="color:var(--danger)">*</span></label>
-                            <input type="tel" name="celular" class="form-control" placeholder="999 999 999" value="<?= htmlspecialchars($_POST['celular'] ?? '') ?>" required>
+                            <input type="tel" name="celular" class="form-control" placeholder="999 999 999" value="<?= $v('celular') ?>" required<?= $bloquear ?>>
                         </div>
                     </div>
+
+                    <?php if ($paso === 'datos'): ?>
+                    <button type="submit" name="accion" value="enviar_codigo" class="btn btn-primary btn-full btn-lg" style="margin-top:8px">
+                        <i class="fas fa-envelope"></i> Verificar
+                    </button>
+
+                    <?php elseif ($paso === 'codigo'): ?>
+                    <div class="form-group" style="margin-top:8px">
+                        <label class="form-label">Código de verificación <span style="color:var(--danger)">*</span></label>
+                        <input type="text" name="codigo" class="form-control" maxlength="6" inputmode="numeric" placeholder="6 dígitos" required autofocus style="letter-spacing:.3em;font-size:1.2rem;text-align:center">
+                    </div>
+                    <button type="submit" name="accion" value="confirmar_codigo" class="btn btn-primary btn-full btn-lg" style="margin-top:8px">
+                        <i class="fas fa-check"></i> Confirmar código
+                    </button>
+                    <div style="text-align:center;margin-top:12px;font-size:.88rem">
+                        ¿No llegó? <button type="submit" name="accion" value="enviar_codigo" style="background:none;border:none;color:var(--primary);cursor:pointer;padding:0;font:inherit;text-decoration:underline">Reenviar código</button>
+                    </div>
+
+                    <?php else: ?>
                     <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
                         <div class="form-group">
                             <label class="form-label">Contraseña <span style="color:var(--danger)">*</span></label>
@@ -178,11 +258,13 @@ require_once __DIR__ . '/../includes/header.php';
                             <input type="password" name="password2" class="form-control" required>
                         </div>
                     </div>
-                    <button type="submit" class="btn btn-primary btn-full btn-lg" style="margin-top:8px">
+                    <button type="submit" name="accion" value="crear" class="btn btn-primary btn-full btn-lg" style="margin-top:8px">
                         <i class="fas fa-user-plus"></i> Crear cuenta
                     </button>
+                    <?php endif; ?>
                 </form>
 
+                <?php if ($paso === 'datos'): ?>
                 <script>
                 // Al entrar a Nombre o a un apellido, se consulta el DNI en RENIEC (una vez por DNI)
                 // y se completan los campos vacíos. La consulta la hace el servidor.
@@ -222,6 +304,7 @@ require_once __DIR__ . '/../includes/header.php';
                     if (el) el.addEventListener('focus', consultarDniReniec);
                 });
                 </script>
+                <?php endif; ?>
 
                 <div style="text-align:center;margin-top:20px;font-size:.9rem;color:var(--text-muted)">
                     ¿Ya tienes cuenta? <a href="<?= BASE_URL ?>/cuenta/login">Inicia sesión</a>
