@@ -228,8 +228,8 @@ require_once __DIR__ . '/../includes/header.php';
                     <?php endforeach; ?>
                     <?php else: ?>
                     <div class="form-group">
-                        <label class="form-label">DNI / CE <span style="color:var(--danger)">*</span></label>
-                        <input type="text" id="reg-dni" name="dni" class="form-control" maxlength="15" inputmode="numeric" placeholder="Ingresa tu DNI (8 dígitos) para completar tus datos" value="<?= $v('dni') ?>" required<?= $bloquear ?> <?= $paso === 'datos' ? 'autofocus' : '' ?>>
+                        <label class="form-label">DNI <span style="color:var(--danger)">*</span></label>
+                        <input type="text" id="reg-dni" name="dni" class="form-control" maxlength="8" pattern="\d{8}" title="El DNI debe tener 8 dígitos" inputmode="numeric" placeholder="8 dígitos" oninput="this.value = this.value.replace(/\D/g, '').slice(0, 8)" value="<?= $v('dni') ?>" required<?= $bloquear ?> <?= $paso === 'datos' ? 'autofocus' : '' ?>>
                         <div id="reg-dni-msg" class="form-hint" style="margin-top:6px"></div>
                     </div>
                     <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
