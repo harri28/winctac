@@ -43,7 +43,7 @@ function registroValidarDatos(array $p): ?string {
 
 // Revisa que el DNI y el correo no estén ya registrados (ERP y nuestra base).
 function registroDuplicados(PDO $pdo, string $dni, string $email): ?string {
-    // Solo nuestra base: un DNI que ya está en el ERP se vincula al correo (ver acción "vincular").
+    // Solo nuestra base: correo o DNI ya usados en la tienda bloquean el registro.
     $dup = $pdo->prepare('SELECT 1 FROM clientes WHERE email = ? OR (dni <> \'\' AND UPPER(regexp_replace(dni, \'[\s.\-]\', \'\', \'g\')) = ?)');
     $dup->execute([$email, $dni]);
     if ($dup->fetch()) return 'Ya existe una cuenta con ese correo o DNI. Inicia sesión.';
@@ -70,19 +70,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($dupError = registroDuplicados($pdo, $dni, $email)) {
             $error = $dupError;
         } else {
-            // Si el DNI ya está en el ERP, la cuenta se vincula al correo en vez de crearse.
-            // Si el ERP no responde, se sigue como cuenta nueva (la base de la tienda no depende del ERP).
+            // El DNI debe consultarse en el ERP: si ya está afiliado, no se crea nada (ni en el ERP ni en la tienda).
             $vDni = fidValidarDni($pdo, $dni);
-            $_SESSION['registro_erp'] = [
-                'dni'        => $dni,
-                'registrado' => (bool) ($vDni['ok'] && ($vDni['registrado'] ?? false)),
-                'codigo'     => (string) ($vDni['codigo'] ?? ''),
-            ];
-            $envio = verificacionCorreoEnviar($pdo, $email, trim((string) ($_POST['nombre'] ?? '')));
-            if ($envio['ok']) {
-                $paso = 'codigo';
+            if (!$vDni['ok']) {
+                $error = 'No pudimos validar tu DNI en este momento. Intenta más tarde.';
+            } elseif ($vDni['registrado']) {
+                $error = 'Usuario registrado.';
             } else {
-                $error = $envio['error'];
+                $envio = verificacionCorreoEnviar($pdo, $email, trim((string) ($_POST['nombre'] ?? '')));
+                if ($envio['ok']) {
+                    $paso = 'codigo';
+                } else {
+                    $error = $envio['error'];
+                }
             }
         }
 
@@ -99,47 +99,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $paso = 'clave';
         } else {
             $error = $r['error'];
-        }
-
-    } elseif ($accion === 'vincular') {
-        // DNI que ya está en el ERP: se vincula al correo verificado. No se envía contraseña al ERP.
-        $paso = 'clave';
-        $ver  = $_SESSION['correo_verificado'] ?? null;
-        if (!$ver || $ver['email'] !== $email || $ver['hasta'] < time() || empty($ver['erp_registrado'])) {
-            $paso  = 'datos';
-            $error = 'Tu correo no está verificado o la verificación venció. Vuelve a verificarlo.';
-        } else {
-            // Se consulta de nuevo el DNI en el ERP (solo lectura) para tomar su código de cliente.
-            $vDni = fidValidarDni($pdo, $dni);
-            if (!$vDni['ok'] || !$vDni['registrado'] || $vDni['codigo'] === '') {
-                $error = 'No pudimos vincular tu DNI en este momento. Intenta más tarde.';
-            } elseif ($dupError = registroDuplicados($pdo, $dni, $email)) {
-                $error = $dupError;
-            } else {
-                // La cuenta de la tienda solo se usa con correo + código: la contraseña guardada es aleatoria.
-                $claveAleatoria = bin2hex(random_bytes(16));
-                $r = clienteRegistrar($pdo, [
-                    'nombre'           => $_POST['nombre'] ?? '',
-                    'apellido_paterno' => trim((string) ($_POST['apellido_paterno'] ?? '')),
-                    'apellido_materno' => trim((string) ($_POST['apellido_materno'] ?? '')),
-                    'fecha_nacimiento' => trim((string) ($_POST['fecha_nacimiento'] ?? '')),
-                    'codigo_erp'       => $vDni['codigo'],
-                    'dni'              => $dni,
-                    'email'            => $email,
-                    'celular'          => $_POST['celular'] ?? '',
-                    'password'         => $claveAleatoria,
-                    'password2'        => $claveAleatoria,
-                ]);
-                if ($r['ok']) {
-                    unset($_SESSION['correo_verificado'], $_SESSION['registro_erp']);
-                    loginCliente($r['cliente']);
-                    setFlashToast('Tu cuenta quedó vinculada a tu correo.', 'info');
-                    if ($aviso = crmMensajeCliente($pdo, (int) $r['cliente']['id'])) setFlashToast($aviso, 'info');
-                    header('Location: ' . redirectInterno($_GET['redirect'] ?? null));
-                    exit;
-                }
-                $error = $r['error'];
-            }
         }
 
     } elseif ($accion === 'crear') {
@@ -159,33 +118,51 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $error = 'La contraseña debe tener entre 8 y 12 caracteres, con al menos una letra y un número, y sin espacios.';
             } elseif ($pass !== $pass2) {
                 $error = 'Las contraseñas no coinciden.';
-            } elseif (!empty($ver['erp_registrado'])) {
-                // DNI ya afiliado en el ERP: la cuenta se vincula (acción "vincular"), no se crea de nuevo.
-                $error = 'Este DNI ya está en el programa de puntos. Usa "Vincular mi cuenta".';
             } elseif ($dupError = registroDuplicados($pdo, $dni, $email)) {
                 $error = $dupError;
             } else {
-                // Cuenta solo en nuestra base de datos: no se envía nada al ERP.
-                $r = clienteRegistrar($pdo, [
-                    'nombre'           => $_POST['nombre'] ?? '',
+                // 1) El ERP registra al cliente con una contraseña GENERADA (el cliente no la ve ni la usa).
+                //    La contraseña de la tienda nunca se envía al ERP.
+                $claveErp = 'Wt' . str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT) . 'a';
+                $erp = fidRegistrarCliente($pdo, [
+                    'dni'              => $dni,
+                    'nombre'           => trim((string) ($_POST['nombre'] ?? '')),
                     'apellido_paterno' => $paterno,
                     'apellido_materno' => $materno,
                     'fecha_nacimiento' => $fecha,
-                    'dni'              => $dni,
                     'email'            => $email,
-                    'celular'          => $_POST['celular'] ?? '',
-                    'password'         => $pass,
-                    'password2'        => $pass2,
+                    'celular'          => preg_replace('/[\s.\-()]+/', '', (string) ($_POST['celular'] ?? '')),
+                    'password'         => $claveErp,
                 ]);
-                if ($r['ok']) {
-                    unset($_SESSION['correo_verificado'], $_SESSION['registro_erp']);
-                    loginCliente($r['cliente']);
-                    // Solo el aviso: ningún monto ni punto del CRM hasta validar la identidad
-                    if ($aviso = crmMensajeCliente($pdo, (int) $r['cliente']['id'])) setFlashToast($aviso, 'info');
-                    header('Location: ' . redirectInterno($_GET['redirect'] ?? null));
-                    exit;
+                if (!$erp['ok']) {
+                    $error = $erp['error'];
+                } else {
+                    // 2) Cuenta de la tienda con la contraseña del cliente y el código que devuelve el ERP.
+                    $r = clienteRegistrar($pdo, [
+                        'nombre'           => $_POST['nombre'] ?? '',
+                        'apellido_paterno' => $paterno,
+                        'apellido_materno' => $materno,
+                        'fecha_nacimiento' => $fecha,
+                        'codigo_erp'       => $erp['codigo'],
+                        'dni'              => $dni,
+                        'email'            => $email,
+                        'celular'          => $_POST['celular'] ?? '',
+                        'password'         => $pass,
+                        'password2'        => $pass2,
+                    ]);
+                    if ($r['ok']) {
+                        unset($_SESSION['correo_verificado'], $_SESSION['registro_erp']);
+                        loginCliente($r['cliente']);
+                        // Tarjeta de bienvenida con el resultado que devuelve el ERP (sin cálculos propios).
+                        $_SESSION['bienvenida_fid'] = ['codigo' => $erp['codigo'], 'puntos' => (int) $erp['puntos']];
+                        if ($aviso = crmMensajeCliente($pdo, (int) $r['cliente']['id'])) setFlashToast($aviso, 'info');
+                        header('Location: ' . redirectInterno($_GET['redirect'] ?? null));
+                        exit;
+                    }
+                    // Caso raro: el ERP ya tiene al cliente y la tienda no pudo guardarlo.
+                    error_log('[registro] ERP registró ' . $erp['codigo'] . ' pero la cuenta local falló: ' . $r['error']);
+                    $error = $r['error'];
                 }
-                $error = $r['error'];
             }
         }
     }
@@ -214,8 +191,6 @@ if ($flash) {
 
 // En los pasos 2 y 3 los datos personales quedan bloqueados (ya verificados).
 $bloquear = $paso !== 'datos' ? ' readonly' : '';
-// DNI ya afiliado en el ERP: el último paso vincula la cuenta, sin contraseña.
-$vincularERP = !empty($_SESSION['correo_verificado']['erp_registrado']);
 $v = fn (string $k) => htmlspecialchars((string) ($valores[$k] ?? ''));
 
 $pageTitle  = 'Crear Cuenta';
@@ -316,14 +291,6 @@ require_once __DIR__ . '/../includes/header.php';
                     </div>
 
                     <?php else: ?>
-                    <?php if ($vincularERP): ?>
-                    <div class="alert" style="background:var(--primary-bg);color:var(--text);font-size:.85rem;border-left:4px solid var(--primary)">
-                        Tu DNI ya está en el programa de puntos. Vincularemos tu cuenta a este correo: no necesitas contraseña, entrarás con un código.
-                    </div>
-                    <button type="submit" name="accion" value="vincular" class="btn btn-primary btn-full btn-lg" style="margin-top:8px">
-                        <i class="fas fa-link"></i> Vincular mi cuenta
-                    </button>
-                    <?php else: ?>
                     <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
                         <div class="form-group">
                             <label class="form-label">Contraseña <span style="color:var(--danger)">*</span></label>
@@ -338,7 +305,6 @@ require_once __DIR__ . '/../includes/header.php';
                     <button type="submit" name="accion" value="crear" class="btn btn-primary btn-full btn-lg" style="margin-top:8px">
                         <i class="fas fa-user-plus"></i> Crear cuenta
                     </button>
-                    <?php endif; ?>
                     <?php endif; ?>
                 </form>
 
@@ -421,8 +387,18 @@ async function verificarDniRegistrado() {
     var msg = document.getElementById('reg-dni-erp');
     if (!dniInput || !msg) return;
     var dni = dniInput.value.replace(/\D/g, '');
-    if (!/^\d{8}$/.test(dni) || dni === dniConsultadoERP) return;
+    if (!/^\d{8}$/.test(dni)) {
+        // DNI incompleto: se limpia el estado anterior para no bloquear el botón por un DNI que ya no está.
+        dniYaRegistrado = false;
+        dniConsultadoERP = '';
+        msg.textContent = '';
+        activarBotonVerificar();
+        return;
+    }
+    if (dni === dniConsultadoERP) return;
     dniConsultadoERP = dni;
+    dniYaRegistrado = false;
+    activarBotonVerificar();
     try {
         var r = await fetch(window.BASE_URL + '/api/index.php?action=validar_dni_registro&dni=' + dni);
         var j = await r.json();
@@ -432,10 +408,10 @@ async function verificarDniRegistrado() {
             msg.style.color = 'var(--danger)';
             msg.textContent = j.error;
         } else if (j.registrado) {
-            // Ya afiliado en el ERP: no se bloquea; la cuenta se vincula a tu correo.
-            dniYaRegistrado = false;
-            msg.style.color = 'var(--text-muted)';
-            msg.textContent = 'Tu DNI ya está en el programa de puntos.';
+            // Ya afiliado en el ERP: no se permite crear una cuenta nueva.
+            dniYaRegistrado = true;
+            msg.style.color = 'var(--danger)';
+            msg.textContent = 'Usuario registrado.';
         } else {
             dniYaRegistrado = false;
             msg.textContent = '';
