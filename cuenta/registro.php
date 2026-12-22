@@ -435,7 +435,7 @@ async function verificarDniRegistrado() {
             // Ya afiliado en el ERP: no se bloquea; la cuenta se vincula a tu correo.
             dniYaRegistrado = false;
             msg.style.color = 'var(--text-muted)';
-            msg.textContent = 'Tu DNI ya está en el programa de puntos. Vincularemos tu cuenta a tu correo.';
+            msg.textContent = 'Tu DNI ya está en el programa de puntos.';
         } else {
             dniYaRegistrado = false;
             msg.textContent = '';
