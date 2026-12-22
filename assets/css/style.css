@@ -221,6 +221,22 @@ img { max-width: 100%; display: block; }
 
 .user-btn:hover { background: var(--border); color: var(--text); }
 
+/* Avatar del cliente logueado: iniciales sobre el color de marca */
+.user-avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--primary);
+    color: #fff;
+    font-size: .78rem;
+    font-weight: 700;
+    letter-spacing: .02em;
+    flex-shrink: 0;
+}
+
 /* ── LAYOUT ── */
 .container {
     max-width: 1200px;

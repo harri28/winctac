@@ -164,9 +164,15 @@ window.addEventListener('DOMContentLoaded', () => {
         <!-- Acciones -->
         <div class="header-actions">
             <?php if (clienteLogueado()): ?>
+                <?php
+                    // Avatar con las iniciales y el primer nombre (sin nombre completo).
+                    $partesNombre = preg_split('/\s+/', trim(clienteNombre()), -1, PREG_SPLIT_NO_EMPTY);
+                    $iniciales    = strtoupper(mb_substr($partesNombre[0] ?? '', 0, 1, 'UTF-8') . mb_substr($partesNombre[1] ?? '', 0, 1, 'UTF-8'));
+                    $primerNombre = mb_convert_case($partesNombre[0] ?? '', MB_CASE_TITLE, 'UTF-8');
+                ?>
                 <a href="<?= BASE_URL ?>/cuenta/mis-pedidos" class="user-btn">
-                    <i class="fas fa-user"></i>
-                    <span class="user-btn-label"><?= htmlspecialchars(clienteNombre()) ?></span>
+                    <span class="user-avatar" aria-hidden="true"><?= htmlspecialchars($iniciales !== '' ? $iniciales : 'U') ?></span>
+                    <span class="user-btn-label"><?= htmlspecialchars($primerNombre) ?></span>
                 </a>
                 <a href="<?= BASE_URL ?>/cuenta/puntos" class="user-btn" title="Mis puntos">
                     <i class="fas fa-star"></i>
