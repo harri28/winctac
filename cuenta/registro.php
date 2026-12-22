@@ -67,6 +67,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = $errDatos;
 
     } elseif ($accion === 'enviar_codigo') {
+        // Si viene del paso del código (el campo "codigo" existe ahí), un error vuelve a ese paso.
+        $paso = isset($_POST['codigo']) ? 'codigo' : 'datos';
         // Límite de envíos por IP (evita usar el formulario para enviar correos masivos).
         $clave = loginClave('codigo-correo');
         if ($bloqueado = loginBloqueado($pdo, $clave)) {
@@ -243,7 +245,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <i class="fas fa-check"></i> Confirmar código
                     </button>
                     <div style="text-align:center;margin-top:12px;font-size:.88rem">
-                        ¿No llegó? <button type="submit" name="accion" value="enviar_codigo" style="background:none;border:none;color:var(--primary);cursor:pointer;padding:0;font:inherit;text-decoration:underline">Reenviar código</button>
+                        ¿No llegó? <button type="submit" name="accion" value="enviar_codigo" formnovalidate style="background:none;border:none;color:var(--primary);cursor:pointer;padding:0;font:inherit;text-decoration:underline">Reenviar código</button>
                     </div>
 
                     <?php else: ?>
