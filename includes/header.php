@@ -156,12 +156,6 @@ window.addEventListener('DOMContentLoaded', () => {
         <div class="cat-menu-overlay" id="cat-overlay"></div>
         </div>
 
-        <!-- Buscador -->
-        <div class="header-search-wrap">
-            <i class="fas fa-search"></i>
-            <input type="text" id="header-search-input" placeholder="Buscar producto...">
-        </div>
-
         <!-- Acciones -->
         <div class="header-actions">
             <?php if (clienteLogueado()): ?>
@@ -204,6 +198,14 @@ window.addEventListener('DOMContentLoaded', () => {
             <?php endforeach; ?>
         </div>
     </nav>
+
+    <!-- Buscador: debajo del menú -->
+    <div class="header-search-row">
+        <div class="header-search-wrap">
+            <i class="fas fa-search"></i>
+            <input type="text" id="header-search-input" placeholder="Buscar producto...">
+        </div>
+    </div>
 </header>
 
 <?php if (!empty($_SESSION['bienvenida_fid'])):

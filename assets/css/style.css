@@ -1954,6 +1954,24 @@ img { max-width: 100%; display: block; }
     .cart-btn { padding: 8px 10px; }
 }
 
+/* ── BUSCADOR: fila propia debajo del menú, a la mitad del ancho ── */
+.header-search-row {
+    display: flex;
+    justify-content: center;
+    padding: 12px 20px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+}
+.header-search-row .header-search-wrap {
+    flex: none;
+    width: 50%;
+    min-width: 0;
+}
+@media (max-width: 767px) {
+    .header-search-row { padding: 10px 12px; }
+    .header-search-row .header-search-wrap { width: 100%; }
+}
+
 /* ── NAVEGACIÓN INSTITUCIONAL (segunda fila del header) ── */
 .site-subnav { border-top: 1px solid var(--border); background: var(--surface); }
 .site-subnav-inner {
