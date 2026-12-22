@@ -209,7 +209,9 @@ img { max-width: 100%; display: block; }
     background: var(--surface-3);
     border: 1.3px solid var(--border);
     border-radius: 10px;
-    padding: 10px 18px;
+    height: 44px;                 /* misma altura para nombre, estrella y salir */
+    box-sizing: border-box;
+    padding: 0 18px;
     font-size: 1.14rem;
     font-weight: 500;
     color: var(--text);
@@ -1925,7 +1927,7 @@ img { max-width: 100%; display: block; }
     .header-actions { gap: 12px; }
     .cart-btn { padding: 8px 16px; font-size: .9rem; gap: 8px; border-radius: var(--radius-sm); }
     .cart-badge { top: -6px; right: -6px; width: 20px; height: 20px; font-size: .7rem; }
-    .user-btn { border-width: 1px; border-radius: var(--radius-sm); padding: 7px 14px; font-size: .88rem; gap: 7px; }
+    .user-btn { border-width: 1px; border-radius: var(--radius-sm); height: 38px; padding: 0 14px; font-size: .88rem; gap: 7px; }
     .page-wrapper { min-height: calc(100vh - 64px); }
     .dash-kpi-grid        { grid-template-columns: repeat(2, 1fr); }
     .dash-charts-row      { grid-template-columns: 1fr; }
@@ -1948,7 +1950,7 @@ img { max-width: 100%; display: block; }
     .header-search-wrap { min-width: 0; }
     .header-actions { gap: 8px; }
     .user-btn-label { display: none; }
-    .user-btn { padding: 7px 10px; }
+    .user-btn { padding: 0 10px; }
     .cart-btn { padding: 8px 10px; }
 }
 
