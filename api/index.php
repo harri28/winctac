@@ -485,15 +485,9 @@ try {
             break;
 
         // ── CONSULTA DE DNI (RENIEC vía Factiliza): solo para completar el registro ──
-        // Límite por IP (20 consultas cada 15 min) porque cualquiera puede probar DNIs.
+        // Sin límite por IP (se quitó a pedido para pruebas).
         case 'buscar_dni': {
             require_once __DIR__ . '/../includes/reniec.php';
-            $clave = loginClave('reniec-dni');
-            if ($bloqueado = loginBloqueado($pdo, $clave)) {
-                echo json_encode(['success' => false, 'error' => 'Demasiadas consultas. Intenta de nuevo en ' . ceil($bloqueado / 60) . ' minuto(s).']);
-                break;
-            }
-            registrarIntentoFallido($pdo, $clave, 20, 15);
             $r = reniecConsultar($pdo, (string) ($_GET['dni'] ?? ''));
             echo json_encode($r['ok'] ? ['success' => true, 'data' => $r['data']] : ['success' => false, 'error' => $r['error']]);
             break;
