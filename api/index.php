@@ -486,6 +486,21 @@ try {
 
         // ── CONSULTA DE DNI (RENIEC vía Factiliza): solo para completar el registro ──
         // Sin límite por IP (se quitó a pedido para pruebas).
+        // ── ¿El DNI ya tiene cuenta en el programa de puntos (ERP)? Solo devuelve sí/no. ──
+        case 'validar_dni_registro': {
+            require_once __DIR__ . '/../includes/fidelizacion_api.php';
+            $dni = (string) ($_GET['dni'] ?? '');
+            if (!preg_match('/^\d{8}$/', $dni)) {
+                echo json_encode(['success' => false, 'error' => 'El DNI debe tener 8 dígitos.']);
+                break;
+            }
+            $v = fidValidarDni($pdo, $dni);
+            echo json_encode($v['ok']
+                ? ['success' => true, 'registrado' => (bool) $v['registrado']]
+                : ['success' => false, 'error' => 'No pudimos validar el DNI en este momento.']);
+            break;
+        }
+
         case 'buscar_dni': {
             require_once __DIR__ . '/../includes/reniec.php';
             $r = reniecConsultar($pdo, (string) ($_GET['dni'] ?? ''));

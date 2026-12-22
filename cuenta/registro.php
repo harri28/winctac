@@ -227,6 +227,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <label class="form-label">DNI <span style="color:var(--danger)">*</span></label>
                         <input type="text" id="reg-dni" name="dni" class="form-control" maxlength="8" pattern="\d{8}" title="El DNI debe tener 8 dígitos" inputmode="numeric" placeholder="8 dígitos" oninput="this.value = this.value.replace(/\D/g, '').slice(0, 8)" value="<?= $v('dni') ?>" required<?= $bloquear ?> <?= $paso === 'datos' ? 'autofocus' : '' ?>>
                         <div id="reg-dni-msg" class="form-hint" style="margin-top:6px"></div>
+                        <div id="reg-dni-erp" class="form-hint" style="margin-top:6px"></div>
                     </div>
                     <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
                         <div class="form-group">
@@ -358,15 +359,56 @@ window.addEventListener('pageshow', function () {
 });
 
 // "Verificar por correo" solo se activa con un correo con formato válido.
+var dniYaRegistrado = false;
 function activarBotonVerificar() {
     var email = document.getElementById('reg-email');
     var boton = document.getElementById('btn-verificar');
     if (!email || !boton) return;
-    boton.disabled = !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim());
+    boton.disabled = dniYaRegistrado || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim());
 }
+
+// Al completar los 8 dígitos, se consulta en el ERP si el DNI ya tiene cuenta.
+// (La consulta a RENIEC sigue igual, al entrar a Nombre o apellidos.)
+var dniConsultadoERP = '';
+async function verificarDniRegistrado() {
+    var dniInput = document.getElementById('reg-dni');
+    var msg = document.getElementById('reg-dni-erp');
+    if (!dniInput || !msg) return;
+    var dni = dniInput.value.replace(/\D/g, '');
+    if (!/^\d{8}$/.test(dni) || dni === dniConsultadoERP) return;
+    dniConsultadoERP = dni;
+    try {
+        var r = await fetch(window.BASE_URL + '/api/index.php?action=validar_dni_registro&dni=' + dni);
+        var j = await r.json();
+        if (dni !== dniInput.value.replace(/\D/g, '')) return;   // cambió mientras consultaba
+        if (!j.success) {
+            dniYaRegistrado = false;
+            msg.style.color = 'var(--danger)';
+            msg.textContent = j.error;
+        } else if (j.registrado) {
+            dniYaRegistrado = true;
+            msg.style.color = 'var(--danger)';
+            msg.textContent = 'Este DNI ya tiene cuenta en el programa de puntos. ';
+            var enlace = document.createElement('a');
+            enlace.href = window.BASE_URL + '/cuenta/login';
+            enlace.textContent = 'Inicia sesión aquí';
+            msg.appendChild(enlace);
+        } else {
+            dniYaRegistrado = false;
+            msg.textContent = '';
+        }
+    } catch (e) {
+        dniYaRegistrado = false;
+        dniConsultadoERP = '';
+    }
+    activarBotonVerificar();
+}
+
 document.addEventListener('DOMContentLoaded', function () {
     var email = document.getElementById('reg-email');
     if (email) email.addEventListener('input', activarBotonVerificar);
+    var dni = document.getElementById('reg-dni');
+    if (dni) dni.addEventListener('input', verificarDniRegistrado);
     activarBotonVerificar();
 });
 </script>
