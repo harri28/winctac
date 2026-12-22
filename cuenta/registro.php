@@ -217,7 +217,7 @@ require_once __DIR__ . '/../includes/header.php';
                              viajan en campos ocultos para que el servidor los vuelva a validar. */ ?>
                     <div class="form-group">
                         <label class="form-label">Correo electrónico</label>
-                        <input type="email" class="form-control" value="<?= $v('email') ?>" readonly>
+                        <div style="padding:10px 0;font-weight:600;word-break:break-all"><?= $v('email') ?></div>
                     </div>
                     <?php foreach (['dni', 'nombre', 'apellido_paterno', 'apellido_materno', 'fecha_nacimiento', 'email', 'celular'] as $campo): ?>
                     <input type="hidden" name="<?= $campo ?>" value="<?= $v($campo) ?>">
