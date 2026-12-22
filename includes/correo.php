@@ -1,15 +1,89 @@
 <?php
 // Correo transaccional de la tienda y códigos de verificación del registro.
 //
-// El envío real (SMTP de Brevo) todavía NO está configurado: correoEnviar() devuelve
-// error hasta que se configuren los datos SMTP. Mientras tanto, el flujo de registro
-// queda listo y se prueba cuando el servidor de correo esté activo.
+// El envío usa el SMTP configurado en Configuración → Correo (SMTP) (config.smtp_*):
+// conexión en texto plano, STARTTLS, AUTH LOGIN y DATA. Sin SMTP configurado,
+// correoEnviar() devuelve error y el registro muestra el mensaje genérico.
 
 // Envía un correo. Devuelve ['ok' => bool, 'error' => string].
 function correoEnviar(string $para, string $asunto, string $texto): array {
-    // PENDIENTE: conexión SMTP a smtp-relay.brevo.com:587 con los datos guardados en Configuración.
-    error_log('[correo] envío pendiente de configurar (destino ' . substr($para, 0, 3) . '***)');
-    return ['ok' => false, 'error' => 'El envío de correos todavía no está configurado.'];
+    $st = getDB()->prepare('SELECT smtp_host, smtp_port, smtp_user, smtp_pass, smtp_from, smtp_from_nombre FROM config WHERE id = ?');
+    $st->execute([TIENDA_ID]);
+    $c = $st->fetch();
+    if (!$c || trim($c['smtp_host']) === '' || trim($c['smtp_user']) === '' || $c['smtp_pass'] === '' || trim($c['smtp_from']) === '') {
+        error_log('[correo] SMTP no configurado en Configuración');
+        return ['ok' => false, 'error' => 'El envío de correos todavía no está configurado.'];
+    }
+
+    $host    = trim($c['smtp_host']);
+    $puerto  = (int) $c['smtp_port'] ?: 587;
+    $from    = preg_replace('/[\r\n]/', '', trim($c['smtp_from']));
+    $nombre  = preg_replace('/[\r\n]/', '', trim((string) $c['smtp_from_nombre']));
+    $destino = preg_replace('/[\r\n]/', '', $para);
+    $dominio = preg_replace('/[^A-Za-z0-9.\-]/', '', $_SERVER['HTTP_HOST'] ?? 'localhost') ?: 'localhost';
+
+    $sock = @stream_socket_client("tcp://$host:$puerto", $errno, $errstr, 15);
+    if (!$sock) {
+        error_log("[correo] no se pudo conectar a $host:$puerto: $errstr ($errno)");
+        return ['ok' => false, 'error' => 'No se pudo conectar con el servidor de correo.'];
+    }
+    stream_set_timeout($sock, 15);
+
+    try {
+        correoSmtpCmd($sock, null, [220]);                                  // saludo
+        correoSmtpCmd($sock, "EHLO $dominio", [250]);
+        correoSmtpCmd($sock, 'STARTTLS', [220]);
+        if (!stream_socket_enable_crypto($sock, true, STREAM_CRYPTO_METHOD_TLS_CLIENT)) {
+            throw new RuntimeException('No se pudo activar TLS');
+        }
+        correoSmtpCmd($sock, "EHLO $dominio", [250]);
+        correoSmtpCmd($sock, 'AUTH LOGIN', [334]);
+        correoSmtpCmd($sock, base64_encode(trim($c['smtp_user'])), [334]);
+        correoSmtpCmd($sock, base64_encode($c['smtp_pass']), [235]);       // no se registra la clave
+        correoSmtpCmd($sock, "MAIL FROM:<$from>", [250]);
+        correoSmtpCmd($sock, "RCPT TO:<$destino>", [250, 251]);
+        correoSmtpCmd($sock, 'DATA', [354]);
+
+        $cabeceras = [
+            'From: ' . ($nombre !== '' ? '=?UTF-8?B?' . base64_encode($nombre) . '?= ' : '') . "<$from>",
+            "To: $destino",
+            'Subject: =?UTF-8?B?' . base64_encode($asunto) . '?=',
+            'Date: ' . date('r'),
+            'MIME-Version: 1.0',
+            'Content-Type: text/plain; charset=UTF-8',
+            'Content-Transfer-Encoding: base64',
+        ];
+        $cuerpo  = chunk_split(base64_encode(str_replace(["\r\n", "\r"], "\n", $texto)), 76, "\r\n");
+        $mensaje = implode("\r\n", $cabeceras) . "\r\n\r\n" . $cuerpo;
+        correoSmtpCmd($sock, $mensaje . "\r\n.", [250]);                   // punto final de DATA
+        fwrite($sock, "QUIT\r\n");
+        fclose($sock);
+        return ['ok' => true];
+    } catch (RuntimeException $e) {
+        error_log('[correo] fallo SMTP: ' . $e->getMessage());
+        fclose($sock);
+        return ['ok' => false, 'error' => 'No se pudo enviar el correo. Intenta más tarde.'];
+    }
+}
+
+// Envía una línea (o null para solo leer) y valida el código de respuesta.
+// Las respuestas del servidor no incluyen la clave: solo código y texto.
+function correoSmtpCmd($sock, ?string $linea, array $codigosOk): void {
+    if ($linea !== null) {
+        fwrite($sock, $linea . "\r\n");
+    }
+    $resp = '';
+    do {
+        $parte = fgets($sock, 1024);
+        if ($parte === false) {
+            throw new RuntimeException('El servidor SMTP cerró la conexión');
+        }
+        $resp .= $parte;
+    } while (isset($parte[3]) && $parte[3] === '-');   // "250-..." sigue; "250 ..." termina
+    $codigo = (int) substr($parte, 0, 3);
+    if (!in_array($codigo, $codigosOk, true)) {
+        throw new RuntimeException("SMTP respondió $codigo: " . trim($resp));
+    }
 }
 
 // Genera un código de 6 dígitos, lo guarda cifrado y lo envía al correo.

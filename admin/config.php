@@ -42,6 +42,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_config'])) {
     }
     $params['google_analytics_id'] = $gaId;
 
+    // Correo SMTP. La contraseña solo se cambia si se escribe una nueva.
+    $sets .= ', smtp_host = :smtp_host, smtp_port = :smtp_port, smtp_user = :smtp_user, smtp_from = :smtp_from, smtp_from_nombre = :smtp_from_nombre';
+    $params['smtp_host']        = trim(mb_substr($_POST['smtp_host'] ?? '', 0, 120));
+    $params['smtp_port']        = preg_match('/^\d{2,5}$/', trim($_POST['smtp_port'] ?? '')) ? trim($_POST['smtp_port']) : '587';
+    $params['smtp_user']        = trim(mb_substr($_POST['smtp_user'] ?? '', 0, 150));
+    $params['smtp_from']        = trim(mb_substr($_POST['smtp_from'] ?? '', 0, 150));
+    $params['smtp_from_nombre'] = trim(mb_substr($_POST['smtp_from_nombre'] ?? '', 0, 120));
+    if (trim($_POST['smtp_pass'] ?? '') !== '') {
+        $sets .= ', smtp_pass = :smtp_pass';
+        $params['smtp_pass'] = trim($_POST['smtp_pass']);
+    }
+
     $sets .= ', mostrar_stock = :mostrar_stock';
     $params['mostrar_stock'] = isset($_POST['mostrar_stock']) ? 't' : 'f';
 
@@ -328,6 +340,37 @@ $__rte = function (string $field, string $valor, int $minRows) {
             <input type="text" name="google_analytics_id" class="form-control" placeholder="G-XXXXXXXXXX" maxlength="30"
                    value="<?= htmlspecialchars($cfg['google_analytics_id'] ?? '') ?>" style="font-family:monospace">
             <div class="form-hint">Déjalo vacío para no medir visitas. Lo encuentras en Google Analytics → Administrar → Flujos de datos.</div>
+        </div>
+    </div>
+
+    <!-- Correo SMTP (códigos de verificación y correos de la tienda) -->
+    <div class="card">
+        <div class="card-title"><i class="fas fa-envelope"></i> Correo (SMTP)</div>
+        <div class="form-group">
+            <label class="form-label">Servidor SMTP</label>
+            <input type="text" name="smtp_host" class="form-control" placeholder="smtp-relay.brevo.com" value="<?= htmlspecialchars($cfg['smtp_host'] ?? '') ?>" style="font-family:monospace">
+        </div>
+        <div class="form-group">
+            <label class="form-label">Puerto</label>
+            <input type="text" name="smtp_port" class="form-control" placeholder="587" maxlength="5" value="<?= htmlspecialchars($cfg['smtp_port'] ?? '587') ?>" style="font-family:monospace">
+            <div class="form-hint">587 con STARTTLS (recomendado)</div>
+        </div>
+        <div class="form-group">
+            <label class="form-label">Usuario SMTP</label>
+            <input type="text" name="smtp_user" class="form-control" autocomplete="off" value="<?= htmlspecialchars($cfg['smtp_user'] ?? '') ?>" style="font-family:monospace">
+        </div>
+        <div class="form-group">
+            <label class="form-label">Clave SMTP</label>
+            <input type="password" name="smtp_pass" class="form-control" autocomplete="new-password" placeholder="<?= !empty($cfg['smtp_pass']) ? '•••••••• (guardada; escribe para cambiar)' : '' ?>" style="font-family:monospace">
+        </div>
+        <div class="form-group">
+            <label class="form-label">Correo remitente</label>
+            <input type="email" name="smtp_from" class="form-control" placeholder="no-reply@wintac.com.pe" value="<?= htmlspecialchars($cfg['smtp_from'] ?? '') ?>">
+            <div class="form-hint">Debe ser de un dominio autenticado en Brevo</div>
+        </div>
+        <div class="form-group" style="margin-bottom:0">
+            <label class="form-label">Nombre del remitente</label>
+            <input type="text" name="smtp_from_nombre" class="form-control" placeholder="WIN TAC" value="<?= htmlspecialchars($cfg['smtp_from_nombre'] ?? '') ?>">
         </div>
     </div>
 

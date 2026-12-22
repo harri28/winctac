@@ -542,6 +542,12 @@ $migraciones = [
     // Google Analytics 4: ID de medición (G-XXXXXXXXXX). Vacío = sin analítica.
     'config_google_analytics_id'    => "ALTER TABLE config ADD COLUMN IF NOT EXISTS google_analytics_id VARCHAR(30) NOT NULL DEFAULT ''",
     'config_factiliza_token'        => "ALTER TABLE config ADD COLUMN IF NOT EXISTS factiliza_token TEXT NOT NULL DEFAULT ''",
+    'config_smtp_host'              => "ALTER TABLE config ADD COLUMN IF NOT EXISTS smtp_host VARCHAR(120) NOT NULL DEFAULT ''",
+    'config_smtp_port'              => "ALTER TABLE config ADD COLUMN IF NOT EXISTS smtp_port VARCHAR(5) NOT NULL DEFAULT '587'",
+    'config_smtp_user'              => "ALTER TABLE config ADD COLUMN IF NOT EXISTS smtp_user VARCHAR(150) NOT NULL DEFAULT ''",
+    'config_smtp_pass'              => "ALTER TABLE config ADD COLUMN IF NOT EXISTS smtp_pass TEXT NOT NULL DEFAULT ''",
+    'config_smtp_from'              => "ALTER TABLE config ADD COLUMN IF NOT EXISTS smtp_from VARCHAR(150) NOT NULL DEFAULT ''",
+    'config_smtp_from_nombre'       => "ALTER TABLE config ADD COLUMN IF NOT EXISTS smtp_from_nombre VARCHAR(120) NOT NULL DEFAULT ''",
 
     // Verificación del correo en el registro: código de 6 dígitos guardado cifrado.
     'verificaciones_correo_table'   => "CREATE TABLE IF NOT EXISTS verificaciones_correo (
