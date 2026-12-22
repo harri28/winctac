@@ -1954,25 +1954,16 @@ img { max-width: 100%; display: block; }
     .cart-btn { padding: 8px 10px; }
 }
 
-/* ── BUSCADOR: fila propia debajo del menú, a la mitad del ancho ── */
-.header-search-row {
-    display: flex;
-    justify-content: center;
-    padding: 12px 20px;
-    border-top: 1px solid var(--border);
-    background: var(--surface);
-}
-.header-search-row .header-search-wrap {
-    flex: none;
-    width: 50%;
-    min-width: 0;
+/* ── BUSCADOR en la fila del logo: ocupa la mitad del ancho y queda centrado ── */
+.header-inner .header-search-wrap {
+    flex: 0 1 50%;
+    margin: 0 auto;
 }
 @media (max-width: 767px) {
-    .header-search-row { padding: 10px 12px; }
-    .header-search-row .header-search-wrap { width: 100%; }
+    .header-inner .header-search-wrap { flex: 1 1 0; margin: 0 6px; }
 }
 
-/* ── NAVEGACIÓN INSTITUCIONAL (segunda fila del header) ── */
+/* ── NAVEGACIÓN INSTITUCIONAL (primera fila del header) ── */
 .site-subnav { border-bottom: 1px solid var(--border); background: var(--surface); }
 .site-subnav-inner {
     display: flex;
