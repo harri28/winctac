@@ -82,7 +82,7 @@ img { max-width: 100%; display: block; }
 
 .header-inner {
     padding: 0 16px 0 20px;
-    height: 82px;
+    height: 68px;
     display: flex;
     align-items: center;
     gap: 30px;
