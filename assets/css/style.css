@@ -1973,7 +1973,7 @@ img { max-width: 100%; display: block; }
 }
 
 /* ── NAVEGACIÓN INSTITUCIONAL (segunda fila del header) ── */
-.site-subnav { border-top: 1px solid var(--border); background: var(--surface); }
+.site-subnav { border-bottom: 1px solid var(--border); background: var(--surface); }
 .site-subnav-inner {
     display: flex;
     justify-content: center;

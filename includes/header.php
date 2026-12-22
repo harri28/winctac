@@ -127,6 +127,15 @@ window.addEventListener('DOMContentLoaded', () => {
 <?php endif; ?>
 
 <header class="site-header">
+    <!-- Navegación institucional (arriba): en celulares se desplaza horizontalmente -->
+    <nav class="site-subnav" aria-label="Secciones">
+        <div class="site-subnav-inner">
+            <?php foreach ($navItems as [$page, $href, $label]): ?>
+            <a href="<?= $href ?>" class="<?= $currentPage === $page ? 'active' : '' ?>"><?= $label ?></a>
+            <?php endforeach; ?>
+        </div>
+    </nav>
+
     <div class="header-inner">
         <!-- Logo -->
         <a href="<?= BASE_URL ?>/" class="header-logo" aria-label="<?= $shopName ?>">
@@ -190,16 +199,7 @@ window.addEventListener('DOMContentLoaded', () => {
         </div>
     </div>
 
-    <!-- Navegación institucional: en celulares se desplaza horizontalmente -->
-    <nav class="site-subnav" aria-label="Secciones">
-        <div class="site-subnav-inner">
-            <?php foreach ($navItems as [$page, $href, $label]): ?>
-            <a href="<?= $href ?>" class="<?= $currentPage === $page ? 'active' : '' ?>"><?= $label ?></a>
-            <?php endforeach; ?>
-        </div>
-    </nav>
-
-    <!-- Buscador: debajo del menú -->
+    <!-- Buscador: al final del encabezado -->
     <div class="header-search-row">
         <div class="header-search-wrap">
             <i class="fas fa-search"></i>
