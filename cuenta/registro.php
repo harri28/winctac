@@ -231,7 +231,7 @@ require_once __DIR__ . '/../includes/header.php';
 
                     <?php if ($paso === 'datos'): ?>
                     <button type="submit" name="accion" value="enviar_codigo" class="btn btn-primary btn-full btn-lg" style="margin-top:8px">
-                        <i class="fas fa-envelope"></i> Verificar
+                        <i class="fas fa-envelope"></i> Verificar por correo
                     </button>
 
                     <?php elseif ($paso === 'codigo'): ?>
