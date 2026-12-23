@@ -100,7 +100,7 @@ $avisoCrm = crmMensajeCliente($pdo, clienteId());
                 <thead>
                     <tr>
                         <th>Fecha</th><th>Concepto</th><th>Campaña</th><th>Vence</th><th>Voucher</th>
-                        <th>Puntos</th><th>En dinero</th><th>Consumido</th><th>Saldo</th>
+                        <th style="text-align:right">Puntos</th><th style="text-align:right">En dinero</th><th style="text-align:right">Consumido</th><th style="text-align:right">Saldo</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -111,14 +111,14 @@ $avisoCrm = crmMensajeCliente($pdo, clienteId());
                     <td data-label="Campaña"><?= htmlspecialchars((string) (kardexCampo($m, 'CodigoCampaña', 'CodigoCampana', 'codigoCampana') ?? '')) ?></td>
                     <td data-label="Vence" style="white-space:nowrap"><?= htmlspecialchars(kardexSoloFecha(kardexCampo($m, 'FechaVencimiento', 'fechaVencimiento'))) ?></td>
                     <td data-label="Voucher"><?= htmlspecialchars((string) (kardexCampo($m, 'Voucher', 'voucher') ?? '')) ?></td>
-                    <td data-label="Puntos" style="font-weight:700"><?= htmlspecialchars((string) (kardexCampo($m, 'Puntos', 'puntos') ?? '')) ?></td>
+                    <td data-label="Puntos" style="font-weight:700;text-align:right"><?= htmlspecialchars((string) (kardexCampo($m, 'Puntos', 'puntos') ?? '')) ?></td>
                     <?php
                         $enDinero = kardexCampo($m, 'EnDinero', 'enDinero');
                         $enDineroTxt = ($enDinero === null || $enDinero === '') ? '' : 'S/ ' . number_format((float) $enDinero, 2);
                     ?>
-                    <td data-label="En dinero"><?= htmlspecialchars($enDineroTxt) ?></td>
-                    <td data-label="Consumido"><?= htmlspecialchars((string) (kardexCampo($m, 'Consumido', 'consumido') ?? '')) ?></td>
-                    <td data-label="Saldo" style="font-weight:700"><?= htmlspecialchars((string) (kardexCampo($m, 'Saldo', 'saldo') ?? '')) ?></td>
+                    <td data-label="En dinero" style="text-align:right"><?= htmlspecialchars($enDineroTxt) ?></td>
+                    <td data-label="Consumido" style="text-align:right"><?= htmlspecialchars((string) (kardexCampo($m, 'Consumido', 'consumido') ?? '')) ?></td>
+                    <td data-label="Saldo" style="font-weight:700;text-align:right"><?= htmlspecialchars((string) (kardexCampo($m, 'Saldo', 'saldo') ?? '')) ?></td>
                 </tr>
                 <?php endforeach; ?>
                 </tbody>
