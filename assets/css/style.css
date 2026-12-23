@@ -593,15 +593,74 @@ img { max-width: 100%; display: block; }
     .data-table.kardex-tabla th,
     .data-table.kardex-tabla td { border-top: none; border-bottom: none; border-left: 1px solid var(--border); border-right: 1px solid var(--border); }
 }
+/* Celular: cada movimiento es una tarjeta. Encabezado (concepto y fecha), voucher y vencimiento,
+   y debajo cuatro cifras con separadores verticales. Solo afecta pantallas de hasta 767 px. */
 @media (max-width: 767px) {
-    .kardex-tabla thead { display: none; }
-    .kardex-tabla,
-    .kardex-tabla tbody,
-    .kardex-tabla tr,
-    .kardex-tabla td { display: block; width: 100%; }
-    .kardex-tabla tr { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; margin-bottom: 10px; background: var(--surface); }
-    .kardex-tabla td { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 5px 0; border: none; text-align: right; white-space: normal !important; }
-    .kardex-tabla td::before { content: attr(data-label); font-weight: 600; color: var(--text-muted); text-align: left; }
+    .data-table.kardex-tabla thead { display: none; }
+    .data-table.kardex-tabla,
+    .data-table.kardex-tabla tbody { display: block; width: 100%; }
+    .data-table.kardex-tabla tr {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 14px 16px;
+        margin-bottom: 12px;
+        background: var(--surface);
+        box-shadow: 0 1px 3px rgba(15, 23, 42, .05);
+    }
+    .data-table.kardex-tabla td {
+        display: block;
+        border: none;
+        padding: 0;
+        text-align: left;
+        white-space: normal !important;
+        font-size: .9rem;
+    }
+    .data-table.kardex-tabla td:empty { display: none; }
+
+    /* Encabezado de la tarjeta */
+    .data-table.kardex-tabla td[data-label="Concepto"] { grid-column: 1 / 3; grid-row: 1; font-weight: 700; font-size: 1rem; }
+    .data-table.kardex-tabla td[data-label="Fecha"]    { grid-column: 3 / 5; grid-row: 1; text-align: right; color: var(--text-muted); font-size: .82rem; }
+    .data-table.kardex-tabla td[data-label="Campaña"]  { grid-column: 1 / 5; grid-row: 2; color: var(--text-muted); font-size: .85rem; }
+
+    /* Voucher y vencimiento */
+    .data-table.kardex-tabla td[data-label="Voucher"]  { grid-column: 1 / 3; grid-row: 3; color: var(--text-muted); font-size: .85rem; }
+    .data-table.kardex-tabla td[data-label="Vence"]    { grid-column: 3 / 5; grid-row: 3; text-align: right; color: var(--text-muted); font-size: .85rem; }
+
+    /* Cifras: cuatro columnas con separadores verticales y una línea arriba */
+    .data-table.kardex-tabla td[data-label="Puntos"],
+    .data-table.kardex-tabla td[data-label="En dinero"],
+    .data-table.kardex-tabla td[data-label="Consumido"],
+    .data-table.kardex-tabla td[data-label="Saldo"] {
+        grid-row: 4;
+        text-align: center;
+        margin-top: 12px;
+        padding-top: 12px;
+        border-top: 1px solid var(--border);
+        font-size: 1.05rem;
+        font-weight: 700;
+    }
+    .data-table.kardex-tabla td[data-label="En dinero"],
+    .data-table.kardex-tabla td[data-label="Consumido"],
+    .data-table.kardex-tabla td[data-label="Saldo"] { border-left: 1px solid var(--border); }
+    .data-table.kardex-tabla td[data-label="Puntos"]    { grid-column: 1; }
+    .data-table.kardex-tabla td[data-label="En dinero"] { grid-column: 2; }
+    .data-table.kardex-tabla td[data-label="Consumido"] { grid-column: 3; }
+    .data-table.kardex-tabla td[data-label="Saldo"]     { grid-column: 4; color: #15803d; }
+
+    /* Etiqueta pequeña encima de cada cifra */
+    .data-table.kardex-tabla td[data-label="Puntos"]::before,
+    .data-table.kardex-tabla td[data-label="En dinero"]::before,
+    .data-table.kardex-tabla td[data-label="Consumido"]::before,
+    .data-table.kardex-tabla td[data-label="Saldo"]::before {
+        content: attr(data-label);
+        display: block;
+        font-size: .74rem;
+        font-weight: 600;
+        color: var(--text-muted);
+        margin-bottom: 4px;
+    }
 }
 
 /* Mi cuenta: barra de módulos a la izquierda (escritorio). En móvil pasa arriba, en filas que se
