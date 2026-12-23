@@ -69,8 +69,8 @@ $estadoLabel = ['pendiente' => 'Pendiente', 'confirmado' => 'Confirmado', 'envia
                 <div style="font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted);font-weight:600">Saldo de puntos</div>
                 <div class="saldo-latido" style="position:relative;width:132px;height:132px;margin-top:6px">
                     <svg viewBox="0 0 100 100" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%">
-                        <polygon points="50,4 61,36 95,36 67,56 78,90 50,70 22,90 33,56 5,36 39,36"
-                                 fill="#facc15" stroke="#eab308" stroke-width="3" stroke-linejoin="round"/>
+                        <polygon points="54,4 62,31 95,26 70,48 84,92 49,69 18,94 32,58 4,40 41,37"
+                                 fill="#facc15"/>
                     </svg>
                     <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:clamp(1.3rem,4vw,1.8rem);font-weight:800;color:#1f2937;line-height:1">
                         <?= $saldoFid === null ? '—' : htmlspecialchars((string) $saldoFid) ?>
