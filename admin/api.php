@@ -335,6 +335,37 @@ try {
             echo json_encode($r['ok'] ? ['success' => true] : ['success' => false, 'error' => $r['error']]);
             break;
 
+        // Eliminar cliente: SOLO cuentas que no están en el ERP (sin codigo_erp) y solo de la tienda.
+        // Si la cuenta tiene pedidos, puntos u otro historial, la base lo impide y no se borra.
+        case 'eliminar_cliente':
+            $body = json_decode(file_get_contents('php://input'), true);
+            $id   = intval($body['id'] ?? 0);
+            $st = $pdo->prepare('SELECT codigo_erp FROM clientes WHERE id = ?');
+            $st->execute([$id]);
+            $fila = $st->fetch();
+            if (!$fila) { echo json_encode(['success' => false, 'error' => 'Cliente no encontrado.']); break; }
+            if (trim((string) ($fila['codigo_erp'] ?? '')) !== '') {
+                echo json_encode(['success' => false, 'error' => 'Este cliente está registrado en el ERP: no se puede eliminar desde la tienda.']);
+                break;
+            }
+            try {
+                $pdo->beginTransaction();
+                $pdo->prepare('DELETE FROM clientes WHERE id = ? AND codigo_erp IS NULL')->execute([$id]);
+                require_once __DIR__ . '/../includes/identidad.php';
+                registrarEvento($pdo, (int) ($_SESSION['admin_id'] ?? 0) ?: null, 'eliminar_cliente', 'cliente', $id);
+                $pdo->commit();
+                echo json_encode(['success' => true]);
+            } catch (PDOException $e) {
+                if ($pdo->inTransaction()) $pdo->rollBack();
+                if ($e->getCode() === '23503') {
+                    echo json_encode(['success' => false, 'error' => 'Este cliente tiene pedidos, puntos u otro historial: no se puede eliminar. Usa Anonimizar o Desactivar.']);
+                } else {
+                    error_log('[admin] eliminar_cliente: ' . $e->getMessage());
+                    echo json_encode(['success' => false, 'error' => 'No se pudo eliminar el cliente.']);
+                }
+            }
+            break;
+
         // Cambio de contraseña de la TIENDA por el admin (cuando el cliente no puede recuperarla).
         // Nunca toca el ERP. Queda registrado en la auditoría.
         case 'cambiar_clave_cliente':

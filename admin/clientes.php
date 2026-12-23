@@ -129,6 +129,13 @@ $totals = $pdo->query("
                             title="<?= $c['activo'] ? 'Desactivar' : 'Activar' ?>">
                         <i class="fas fa-<?= $c['activo'] ? 'ban' : 'check' ?>"></i>
                     </button>
+                    <?php if ($esAdminRol && trim((string) ($c['codigo_erp'] ?? '')) === ''): ?>
+                    <button onclick="eliminarCliente(<?= (int) $c['id'] ?>, this.dataset.nombre)"
+                            data-nombre="<?= htmlspecialchars(trim($c['nombre'] . ' ' . ($c['apellidos'] ?? ''))) ?>"
+                            class="btn btn-danger" style="padding:5px 10px;font-size:.75rem" title="Eliminar cliente (solo cuentas que no están en el ERP)">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                    <?php endif; ?>
                     <?php if ($esAdminRol && $c['email'] !== 'anonimizado-' . $c['id'] . '@invalid.local'): ?>
                     <button onclick="anonimizarCliente(<?= (int) $c['id'] ?>, <?= trim((string) $c['dni']) !== '' ? 'true' : 'false' ?>)"
                             class="btn btn-secondary" style="padding:5px 10px;font-size:.75rem;color:var(--danger)" title="Anonimizar (pedido de eliminación de datos)">
@@ -217,6 +224,19 @@ Para confirmar, escribe ${pide} de la cuenta:`);
     });
     const data = await res.json();
     if (data.success) { showToast('Cuenta anonimizada', 'success'); setTimeout(() => location.reload(), 700); }
+    else showToast(data.error, 'error');
+}
+
+// Eliminar cliente: solo cuentas fuera del ERP. Borra la cuenta de la tienda.
+async function eliminarCliente(id, nombre) {
+    if (!confirm(`¿Eliminar a ${nombre || 'este cliente'} de la tienda?\n\nSe borra la cuenta. No se puede deshacer. No afecta al ERP.`)) return;
+    const res  = await fetch(window.BASE_URL + '/admin/api.php?action=eliminar_cliente', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({id})
+    });
+    const data = await res.json();
+    if (data.success) { showToast('Cliente eliminado', 'success'); setTimeout(() => location.reload(), 700); }
     else showToast(data.error, 'error');
 }
 
