@@ -589,6 +589,8 @@ img { max-width: 100%; display: block; }
     .data-table.kardex-tabla td { padding-left: 8px; padding-right: 8px; }
     .data-table.kardex-tabla th { white-space: normal; font-size: .72rem; letter-spacing: .02em; }
     .data-table.kardex-tabla td { font-size: .85rem; }
+    .data-table.kardex-tabla th,
+    .data-table.kardex-tabla td { border: 1px solid var(--border); }
 }
 @media (max-width: 767px) {
     .kardex-tabla thead { display: none; }
