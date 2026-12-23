@@ -593,15 +593,48 @@ img { max-width: 100%; display: block; }
     .data-table.kardex-tabla th,
     .data-table.kardex-tabla td { border-top: none; border-bottom: none; border-left: 1px solid var(--border); border-right: 1px solid var(--border); }
 }
+/* Celular: cada movimiento es una tarjeta con filas (etiqueta a la izquierda, valor a la derecha).
+   Solo cambia el diseño: mismos campos y mismo orden que en la web. */
 @media (max-width: 767px) {
-    .kardex-tabla thead { display: none; }
-    .kardex-tabla,
-    .kardex-tabla tbody,
-    .kardex-tabla tr,
-    .kardex-tabla td { display: block; width: 100%; }
-    .kardex-tabla tr { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; margin-bottom: 10px; background: var(--surface); }
-    .kardex-tabla td { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 5px 0; border: none; text-align: right; white-space: normal !important; }
-    .kardex-tabla td::before { content: attr(data-label); font-weight: 600; color: var(--text-muted); text-align: left; }
+    .data-table.kardex-tabla thead { display: none; }
+    .data-table.kardex-tabla,
+    .data-table.kardex-tabla tbody,
+    .data-table.kardex-tabla tr,
+    .data-table.kardex-tabla td { display: block; width: 100%; }
+    .data-table.kardex-tabla tr {
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 14px 16px;
+        margin-bottom: 12px;
+        background: var(--surface);
+        box-shadow: 0 1px 3px rgba(15, 23, 42, .05);
+    }
+    .data-table.kardex-tabla td {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 12px;
+        padding: 8px 0;
+        border: none;
+        border-bottom: 1px solid var(--border);
+        text-align: right;
+        font-size: .92rem;
+        white-space: normal !important;
+    }
+    .data-table.kardex-tabla td:last-child { border-bottom: none; }
+    .data-table.kardex-tabla td:empty { display: none; }
+    .data-table.kardex-tabla td::before {
+        content: attr(data-label);
+        font-weight: 500;
+        font-size: .85rem;
+        color: var(--text-muted);
+        text-align: left;
+    }
+    /* Concepto como título de la tarjeta; puntos y saldo destacados */
+    .data-table.kardex-tabla td[data-label="Concepto"] { font-size: 1rem; font-weight: 700; color: var(--text); }
+    .data-table.kardex-tabla td[data-label="Puntos"],
+    .data-table.kardex-tabla td[data-label="Saldo"] { font-weight: 700; color: var(--text); }
+    .data-table.kardex-tabla td[data-label="Saldo"] { color: #15803d; }
 }
 
 /* Mi cuenta: barra de módulos a la izquierda (escritorio). En móvil pasa arriba, en filas que se
