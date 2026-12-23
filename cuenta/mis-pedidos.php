@@ -63,24 +63,26 @@ $estadoLabel = ['pendiente' => 'Pendiente', 'confirmado' => 'Confirmado', 'envia
         .saldo-latido { display: inline-block; transform-origin: left center; animation: saldo-latido 1.8s ease-in-out infinite; }
         @media (prefers-reduced-motion: reduce) { .saldo-latido { animation: none; } }
         </style>
-        <div class="fid-tarjeta" style="display:flex;align-items:center;gap:20px;flex-wrap:wrap;background:#fff;border:1px solid var(--border);border-radius:var(--radius);padding:18px;margin-bottom:28px">
-            <img src="<?= BASE_URL ?>/assets/img/tarjeta-puntos.png" alt="" style="width:110px;height:110px;object-fit:contain;flex-shrink:0;border-radius:8px;background:#f8fafc">
-            <div style="flex:1;min-width:180px">
+        <div class="fid-tarjeta" style="display:flex;align-items:center;gap:28px;flex-wrap:wrap;background:#fff;border:1px solid var(--border);border-radius:var(--radius);padding:24px;margin-bottom:28px">
+            <!-- Ilustración principal (izquierda) -->
+            <img src="<?= BASE_URL ?>/assets/img/tarjeta-puntos.png" alt="" style="width:260px;max-width:100%;height:auto;flex-shrink:0;border-radius:12px">
+
+            <!-- Datos (derecha), en orden de lectura: saldo, código, acción -->
+            <div style="flex:1;min-width:220px;display:flex;flex-direction:column;align-items:flex-start;gap:6px">
                 <div style="font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted);font-weight:600">Saldo de puntos</div>
-                <div class="saldo-latido" style="position:relative;width:132px;height:132px;margin-top:6px">
+                <div class="saldo-latido" style="position:relative;width:150px;height:150px">
                     <svg viewBox="0 0 100 100" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%">
-                        <polygon points="54,4 62,31 95,26 70,48 84,92 49,69 18,94 32,58 4,40 41,37"
-                                 fill="#facc15"/>
+                        <polygon points="54,4 62,31 95,26 70,48 84,92 49,69 18,94 32,58 4,40 41,37" fill="#facc15"/>
                     </svg>
-                    <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:clamp(1.3rem,4vw,1.8rem);font-weight:800;color:#1f2937;line-height:1">
+                    <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:clamp(1.5rem,4vw,2.1rem);font-weight:800;color:#1f2937;line-height:1">
                         <?= $saldoFid === null ? '—' : htmlspecialchars((string) $saldoFid) ?>
                     </div>
                 </div>
-                <div style="font-size:.88rem;color:var(--text-muted);margin-top:8px">
+                <div style="font-size:.9rem;color:var(--text-muted)">
                     Código de cliente: <strong style="color:var(--text)"><?= htmlspecialchars($codigoFid) ?></strong>
                 </div>
+                <a href="<?= BASE_URL ?>/cuenta/puntos" class="btn btn-secondary" style="margin-top:8px">Ver movimientos</a>
             </div>
-            <a href="<?= BASE_URL ?>/cuenta/puntos" class="btn btn-secondary">Ver movimientos</a>
         </div>
         <?php endif; ?>
 
