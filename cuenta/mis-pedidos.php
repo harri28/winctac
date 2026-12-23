@@ -51,11 +51,23 @@ $estadoLabel = ['pendiente' => 'Pendiente', 'confirmado' => 'Confirmado', 'envia
         }
         ?>
         <?php if ($codigoFid !== ''): ?>
+        <style>
+        /* Latido suave del saldo de puntos (se desactiva si el sistema pide menos movimiento) */
+        @keyframes saldo-latido {
+            0%, 100% { transform: scale(1); }
+            14%      { transform: scale(1.08); }
+            28%      { transform: scale(1); }
+            42%      { transform: scale(1.05); }
+            70%      { transform: scale(1); }
+        }
+        .saldo-latido { display: inline-block; transform-origin: left center; animation: saldo-latido 1.8s ease-in-out infinite; }
+        @media (prefers-reduced-motion: reduce) { .saldo-latido { animation: none; } }
+        </style>
         <div class="fid-tarjeta" style="display:flex;align-items:center;gap:20px;flex-wrap:wrap;background:#fff;border:1px solid var(--border);border-radius:var(--radius);padding:18px;margin-bottom:28px">
             <img src="<?= BASE_URL ?>/assets/img/tarjeta-puntos.png" alt="" style="width:110px;height:110px;object-fit:contain;flex-shrink:0;border-radius:8px;background:#f8fafc">
             <div style="flex:1;min-width:180px">
                 <div style="font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted);font-weight:600">Saldo de puntos</div>
-                <div style="font-size:2.6rem;font-weight:800;color:var(--text);line-height:1.1;margin-top:4px">
+                <div class="saldo-latido" style="font-size:2.6rem;font-weight:800;color:var(--text);line-height:1.1;margin-top:4px">
                     <?= $saldoFid === null ? '—' : htmlspecialchars((string) $saldoFid) ?>
                 </div>
                 <div style="font-size:.88rem;color:var(--text-muted);margin-top:8px">
