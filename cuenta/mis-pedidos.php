@@ -51,20 +51,23 @@ $estadoLabel = ['pendiente' => 'Pendiente', 'confirmado' => 'Confirmado', 'envia
         }
         ?>
         <?php if ($codigoFid !== ''): ?>
-        <div class="fid-tarjeta" style="position:relative;max-width:360px;margin:0 auto 28px">
-            <img src="<?= BASE_URL ?>/assets/img/tarjeta-puntos.png" alt="Tus puntos WIN TAC" style="width:100%;display:block">
-            <div style="position:absolute;left:6%;top:8%;display:inline-block;padding:.35em .6em;border-radius:8px;background:#dc2626;box-shadow:0 2px 6px rgba(0,0,0,.25);text-align:left;font-weight:800;font-size:clamp(1.4rem,5vw,2rem);color:#fff;line-height:1">
-                <?= $saldoFid === null ? '—' : htmlspecialchars((string) $saldoFid) ?>
+        <div class="fid-tarjeta" style="display:flex;align-items:center;gap:20px;flex-wrap:wrap;background:#fff;border:1px solid var(--border);border-radius:var(--radius);padding:18px;margin-bottom:28px">
+            <img src="<?= BASE_URL ?>/assets/img/tarjeta-puntos.png" alt="" style="width:110px;height:110px;object-fit:contain;flex-shrink:0;border-radius:8px;background:#f8fafc">
+            <div style="flex:1;min-width:180px">
+                <div style="font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted);font-weight:600">Saldo de puntos</div>
+                <div style="font-size:2.6rem;font-weight:800;color:var(--text);line-height:1.1;margin-top:4px">
+                    <?= $saldoFid === null ? '—' : htmlspecialchars((string) $saldoFid) ?>
+                </div>
+                <div style="font-size:.88rem;color:var(--text-muted);margin-top:8px">
+                    Código de cliente: <strong style="color:var(--text)"><?= htmlspecialchars($codigoFid) ?></strong>
+                </div>
             </div>
-            <div style="text-align:center;margin-top:12px;font-size:.9rem;color:var(--text-muted)">
-                Código de cliente: <strong><?= htmlspecialchars($codigoFid) ?></strong> ·
-                <a href="<?= BASE_URL ?>/cuenta/puntos">Ver mis movimientos</a>
-            </div>
+            <a href="<?= BASE_URL ?>/cuenta/puntos" class="btn btn-secondary">Ver movimientos</a>
         </div>
         <?php endif; ?>
 
         <?php if (!$pedidos): ?>
-        <div class="empty-state">
+        <div class="empty-state" style="background:#fff;border:1px solid var(--border);border-radius:var(--radius);padding:56px 24px">
             <i class="fas fa-box-open"></i>
             <h3>No tienes pedidos aún</h3>
             <p>¡Haz tu primer pedido y aparecerá aquí!</p>
