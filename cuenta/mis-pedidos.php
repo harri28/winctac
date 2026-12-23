@@ -67,8 +67,14 @@ $estadoLabel = ['pendiente' => 'Pendiente', 'confirmado' => 'Confirmado', 'envia
             <img src="<?= BASE_URL ?>/assets/img/tarjeta-puntos.png" alt="" style="width:110px;height:110px;object-fit:contain;flex-shrink:0;border-radius:8px;background:#f8fafc">
             <div style="flex:1;min-width:180px">
                 <div style="font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted);font-weight:600">Saldo de puntos</div>
-                <div class="saldo-latido" style="font-size:2.6rem;font-weight:800;color:var(--text);line-height:1.1;margin-top:4px">
-                    <?= $saldoFid === null ? '—' : htmlspecialchars((string) $saldoFid) ?>
+                <div class="saldo-latido" style="position:relative;width:132px;height:132px;margin-top:6px">
+                    <svg viewBox="0 0 100 100" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%">
+                        <polygon points="50,4 61,36 95,36 67,56 78,90 50,70 22,90 33,56 5,36 39,36"
+                                 fill="#facc15" stroke="#eab308" stroke-width="3" stroke-linejoin="round"/>
+                    </svg>
+                    <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:clamp(1.3rem,4vw,1.8rem);font-weight:800;color:#1f2937;line-height:1">
+                        <?= $saldoFid === null ? '—' : htmlspecialchars((string) $saldoFid) ?>
+                    </div>
                 </div>
                 <div style="font-size:.88rem;color:var(--text-muted);margin-top:8px">
                     Código de cliente: <strong style="color:var(--text)"><?= htmlspecialchars($codigoFid) ?></strong>
