@@ -112,7 +112,11 @@ $avisoCrm = crmMensajeCliente($pdo, clienteId());
                     <td data-label="Vence" style="white-space:nowrap"><?= htmlspecialchars(kardexSoloFecha(kardexCampo($m, 'FechaVencimiento', 'fechaVencimiento'))) ?></td>
                     <td data-label="Voucher"><?= htmlspecialchars((string) (kardexCampo($m, 'Voucher', 'voucher') ?? '')) ?></td>
                     <td data-label="Puntos" style="font-weight:700"><?= htmlspecialchars((string) (kardexCampo($m, 'Puntos', 'puntos') ?? '')) ?></td>
-                    <td data-label="En dinero"><?= htmlspecialchars((string) (kardexCampo($m, 'EnDinero', 'enDinero') ?? '')) ?></td>
+                    <?php
+                        $enDinero = kardexCampo($m, 'EnDinero', 'enDinero');
+                        $enDineroTxt = ($enDinero === null || $enDinero === '') ? '' : 'S/ ' . number_format((float) $enDinero, 2);
+                    ?>
+                    <td data-label="En dinero"><?= htmlspecialchars($enDineroTxt) ?></td>
                     <td data-label="Consumido"><?= htmlspecialchars((string) (kardexCampo($m, 'Consumido', 'consumido') ?? '')) ?></td>
                     <td data-label="Saldo" style="font-weight:700"><?= htmlspecialchars((string) (kardexCampo($m, 'Saldo', 'saldo') ?? '')) ?></td>
                 </tr>
