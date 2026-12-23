@@ -335,6 +335,31 @@ try {
             echo json_encode($r['ok'] ? ['success' => true] : ['success' => false, 'error' => $r['error']]);
             break;
 
+        // Cambio de contraseña de la TIENDA por el admin (cuando el cliente no puede recuperarla).
+        // Nunca toca el ERP. Queda registrado en la auditoría.
+        case 'cambiar_clave_cliente':
+            $body  = json_decode(file_get_contents('php://input'), true);
+            $id    = intval($body['id'] ?? 0);
+            $nueva = (string) ($body['password'] ?? '');
+            if (!preg_match('/^(?=.*[A-Za-z])(?=.*\d)\S{8,12}$/', $nueva)) {
+                echo json_encode(['success' => false, 'error' => 'La contraseña debe tener entre 8 y 12 caracteres, con al menos una letra y un número, y sin espacios.']);
+                break;
+            }
+            $st = $pdo->prepare('SELECT email FROM clientes WHERE id = ?');
+            $st->execute([$id]);
+            $emailCli = $st->fetchColumn();
+            if ($emailCli === false) { echo json_encode(['success' => false, 'error' => 'Cliente no encontrado.']); break; }
+            if (preg_match('/^anonimizado-\d+@invalid\.local$/i', (string) $emailCli)) {
+                echo json_encode(['success' => false, 'error' => 'Esta cuenta fue anonimizada: no se puede cambiar su contraseña.']);
+                break;
+            }
+            $pdo->prepare('UPDATE clientes SET password_hash = ? WHERE id = ?')
+                ->execute([password_hash($nueva, PASSWORD_DEFAULT), $id]);
+            require_once __DIR__ . '/../includes/identidad.php';
+            registrarEvento($pdo, (int) ($_SESSION['admin_id'] ?? 0) ?: null, 'cambiar_clave_cliente', 'cliente', $id);
+            echo json_encode(['success' => true]);
+            break;
+
         // Pedido de eliminación del titular (spec §8). El admin confirma
         // escribiendo el DNI de la cuenta (o su correo, si no tiene DNI).
         case 'anonimizar_cliente':

@@ -119,6 +119,11 @@ $totals = $pdo->query("
                     <button onclick="verCliente(<?= $c['id'] ?>)" class="btn btn-secondary" style="padding:5px 10px;font-size:.75rem" title="Ver detalle">
                         <i class="fas fa-eye"></i>
                     </button>
+                    <button onclick="abrirCambioClave(<?= (int) $c['id'] ?>, this.dataset.nombre)"
+                            data-nombre="<?= htmlspecialchars(trim($c['nombre'] . ' ' . ($c['apellidos'] ?? ''))) ?>"
+                            class="btn btn-secondary" style="padding:5px 10px;font-size:.75rem" title="Cambiar contraseña">
+                        <i class="fas fa-key"></i>
+                    </button>
                     <button onclick="toggleCliente(<?= $c['id'] ?>, <?= $c['activo'] ? 'false' : 'true' ?>)"
                             class="btn <?= $c['activo'] ? 'btn-danger' : 'btn-success' ?>" style="padding:5px 10px;font-size:.75rem"
                             title="<?= $c['activo'] ? 'Desactivar' : 'Activar' ?>">
@@ -136,6 +141,34 @@ $totals = $pdo->query("
         <?php endforeach; ?>
         </tbody>
     </table>
+</div>
+
+<!-- Modal: cambiar contraseña de la tienda (el cliente no puede recuperarla) -->
+<div id="modal-clave" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;align-items:center;justify-content:center">
+    <div style="background:#fff;border-radius:var(--radius-lg);padding:28px;max-width:420px;width:92%;box-shadow:var(--shadow-lg)">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+            <h3 style="font-weight:700">Cambiar contraseña</h3>
+            <button type="button" onclick="cerrarCambioClave()" style="background:none;border:none;cursor:pointer;font-size:1.3rem;color:var(--text-muted)">×</button>
+        </div>
+        <p style="font-size:.9rem;color:var(--text-muted);margin-bottom:16px">
+            Cliente: <strong id="clave-cli-nombre" style="color:var(--text)"></strong>
+        </p>
+        <div class="form-group">
+            <label class="form-label">Nueva contraseña</label>
+            <div style="position:relative">
+                <input type="password" id="clave-cli-nueva" class="form-control" minlength="8" maxlength="12" autocomplete="new-password" placeholder="8 a 12 caracteres" style="padding-right:42px">
+                <button type="button" onclick="toggleClaveCli(this)" tabindex="-1" aria-label="Mostrar u ocultar contraseña"
+                        style="position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--text-muted);font-size:.9rem;padding:4px">
+                    <i class="fas fa-eye"></i>
+                </button>
+            </div>
+            <div class="form-hint">Entre 8 y 12 caracteres, con al menos una letra y un número, sin espacios.</div>
+        </div>
+        <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:18px">
+            <button type="button" class="btn btn-secondary" onclick="cerrarCambioClave()">Cancelar</button>
+            <button type="button" class="btn btn-primary" id="clave-cli-guardar" onclick="guardarClaveCliente()">Guardar</button>
+        </div>
+    </div>
 </div>
 
 <!-- Modal detalle cliente -->
@@ -185,6 +218,53 @@ Para confirmar, escribe ${pide} de la cuenta:`);
     const data = await res.json();
     if (data.success) { showToast('Cuenta anonimizada', 'success'); setTimeout(() => location.reload(), 700); }
     else showToast(data.error, 'error');
+}
+
+// Cambio de contraseña de la tienda por el admin (no toca el ERP).
+let claveClienteId = null;
+function abrirCambioClave(id, nombre) {
+    claveClienteId = id;
+    document.getElementById('clave-cli-nombre').textContent = nombre || '';
+    const inp = document.getElementById('clave-cli-nueva');
+    inp.value = '';
+    inp.type = 'password';
+    document.getElementById('modal-clave').style.display = 'flex';
+    inp.focus();
+}
+function cerrarCambioClave() {
+    document.getElementById('modal-clave').style.display = 'none';
+    claveClienteId = null;
+}
+function toggleClaveCli(btn) {
+    const inp = document.getElementById('clave-cli-nueva');
+    const mostrar = inp.type === 'password';
+    inp.type = mostrar ? 'text' : 'password';
+    btn.querySelector('i').className = mostrar ? 'fas fa-eye-slash' : 'fas fa-eye';
+}
+async function guardarClaveCliente() {
+    const pwd = document.getElementById('clave-cli-nueva').value;
+    if (!/^(?=.*[A-Za-z])(?=.*\d)\S{8,12}$/.test(pwd)) {
+        showToast('La contraseña debe tener entre 8 y 12 caracteres, con al menos una letra y un número, y sin espacios.', 'error');
+        return;
+    }
+    const btn = document.getElementById('clave-cli-guardar');
+    btn.disabled = true;
+    try {
+        const res  = await fetch(window.BASE_URL + '/admin/api.php?action=cambiar_clave_cliente', {
+            method: 'POST',
+            headers: {'Content-Type':'application/json'},
+            body: JSON.stringify({id: claveClienteId, password: pwd})
+        });
+        const data = await res.json();
+        if (data.success) {
+            showToast('Contraseña cambiada. Avísale al cliente.', 'success');
+            cerrarCambioClave();
+        } else {
+            showToast(data.error, 'error');
+        }
+    } finally {
+        btn.disabled = false;
+    }
 }
 
 async function verCliente(id) {
