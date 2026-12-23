@@ -36,7 +36,7 @@ function registroValidarDatos(array $p): ?string {
         && $fecha <= date('Y-m-d');
     if (!$fechaOk) return 'Ingresa una fecha de nacimiento válida.';
     if (!preg_match('/^\d{8}$/', $dni)) return 'El programa de puntos requiere un DNI de 8 dígitos.';
-    if (!preg_match('/^\+?\d{9,15}$/', $celular)) return 'Ingresa un número de celular válido.';
+    if (!preg_match('/^9\d{8}$/', $celular)) return 'Ingresa un celular válido de 9 dígitos que empiece con 9.';
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return 'El correo electrónico no es válido.';
     return null;
 }
@@ -264,7 +264,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
                         <div class="form-group">
                             <label class="form-label">Celular <span style="color:var(--danger)">*</span></label>
-                            <input type="tel" name="celular" class="form-control" placeholder="999 999 999" value="<?= $v('celular') ?>" required<?= $bloquear ?>>
+                            <input type="tel" name="celular" class="form-control" placeholder="9 dígitos" inputmode="numeric" maxlength="9" pattern="9[0-9]{8}" title="Celular de 9 dígitos que empiece con 9" oninput="this.value = this.value.replace(/\D/g, '').slice(0, 9)" value="<?= $v('celular') ?>" required<?= $bloquear ?>>
                         </div>
                         <div class="form-group">
                             <label class="form-label">Correo electrónico <span style="color:var(--danger)">*</span></label>
