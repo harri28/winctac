@@ -589,16 +589,6 @@ img { max-width: 100%; display: block; }
     .data-table.kardex-tabla td { padding-left: 8px; padding-right: 8px; }
     .data-table.kardex-tabla th { white-space: normal; font-size: .72rem; letter-spacing: .02em; }
     .data-table.kardex-tabla td { font-size: .85rem; }
-    .data-table.kardex-tabla th,
-    .data-table.kardex-tabla td { border: 1px solid var(--border); }
-}
-
-/* Mis puntos: saldo rápido al costado (escritorio) y arriba (celular) */
-.puntos-layout { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 20px; align-items: start; }
-.puntos-saldo { text-align: center; position: sticky; top: 16px; }
-@media (max-width: 767px) {
-    .puntos-layout { grid-template-columns: 1fr; }
-    .puntos-saldo { position: static; }
 }
 @media (max-width: 767px) {
     .kardex-tabla thead { display: none; }
