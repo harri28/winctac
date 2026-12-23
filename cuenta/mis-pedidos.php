@@ -53,7 +53,7 @@ $estadoLabel = ['pendiente' => 'Pendiente', 'confirmado' => 'Confirmado', 'envia
         <?php if ($codigoFid !== ''): ?>
         <div class="fid-tarjeta" style="position:relative;max-width:360px;margin:0 auto 28px">
             <img src="<?= BASE_URL ?>/assets/img/tarjeta-puntos.png" alt="Tus puntos WIN TAC" style="width:100%;display:block">
-            <div style="position:absolute;left:0;right:0;top:57%;text-align:center;font-weight:800;font-size:clamp(1.6rem,6vw,2.4rem);color:#dc2626;line-height:1">
+            <div style="position:absolute;left:6%;top:8%;text-align:left;font-weight:800;font-size:clamp(1.4rem,5vw,2rem);color:#dc2626;line-height:1">
                 <?= $saldoFid === null ? '—' : htmlspecialchars((string) $saldoFid) ?>
             </div>
             <div style="text-align:center;margin-top:12px;font-size:.9rem;color:var(--text-muted)">

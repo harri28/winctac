@@ -294,12 +294,25 @@ require_once __DIR__ . '/../includes/header.php';
                     <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
                         <div class="form-group">
                             <label class="form-label">Contraseña <span style="color:var(--danger)">*</span></label>
-                            <input type="password" name="password" class="form-control" minlength="8" maxlength="12" placeholder="8 a 12 caracteres" required>
+                            <div style="position:relative">
+                                <input type="password" name="password" id="reg-clave" class="form-control" minlength="8" maxlength="12" placeholder="8 a 12 caracteres" required style="padding-right:42px">
+                                <button type="button" onclick="togglePass('reg-clave', this)" tabindex="-1" aria-label="Mostrar u ocultar contraseña"
+                                        style="position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--text-muted);font-size:.9rem;padding:4px">
+                                    <i class="fas fa-eye"></i>
+                                </button>
+                            </div>
                             <div class="form-hint">Entre 8 y 12 caracteres, con al menos una letra y un número, sin espacios.</div>
                         </div>
                         <div class="form-group">
                             <label class="form-label">Confirmar contraseña <span style="color:var(--danger)">*</span></label>
-                            <input type="password" name="password2" class="form-control" required>
+                            <div style="position:relative">
+                                <input type="password" name="password2" id="reg-clave2" class="form-control" required style="padding-right:42px">
+                                <button type="button" onclick="togglePass('reg-clave2', this)" tabindex="-1" aria-label="Mostrar u ocultar contraseña"
+                                        style="position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--text-muted);font-size:.9rem;padding:4px">
+                                    <i class="fas fa-eye"></i>
+                                </button>
+                            </div>
+                            <div id="reg-coincidencia" class="form-hint" style="margin-top:6px"></div>
                         </div>
                     </div>
                     <button type="submit" name="accion" value="crear" class="btn btn-primary btn-full btn-lg" style="margin-top:8px">
@@ -423,7 +436,35 @@ async function verificarDniRegistrado() {
     activarBotonVerificar();
 }
 
+// Ojito: mostrar u ocultar un campo de contraseña.
+function togglePass(id, btn) {
+    var inp = document.getElementById(id);
+    var mostrar = inp.type === 'password';
+    inp.type = mostrar ? 'text' : 'password';
+    btn.querySelector('i').className = mostrar ? 'fas fa-eye-slash' : 'fas fa-eye';
+}
+
+// Coincidencia en tiempo real de la contraseña y su confirmación.
+function compararClavesRegistro() {
+    var clave = document.getElementById('reg-clave');
+    var confirma = document.getElementById('reg-clave2');
+    var msg = document.getElementById('reg-coincidencia');
+    if (!clave || !confirma || !msg) return;
+    if (confirma.value === '') { msg.textContent = ''; return; }
+    if (clave.value === confirma.value) {
+        msg.style.color = '#16a34a';
+        msg.textContent = 'Las contraseñas coinciden.';
+    } else {
+        msg.style.color = 'var(--danger)';
+        msg.textContent = 'La contraseña no coincide.';
+    }
+}
+
 document.addEventListener('DOMContentLoaded', function () {
+    ['reg-clave', 'reg-clave2'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.addEventListener('input', compararClavesRegistro);
+    });
     var email = document.getElementById('reg-email');
     if (email) email.addEventListener('input', activarBotonVerificar);
     var dni = document.getElementById('reg-dni');
