@@ -35,6 +35,8 @@ function registroValidarDatos(array $p): ?string {
         && checkdate((int) substr($fecha, 5, 2), (int) substr($fecha, 8, 2), (int) substr($fecha, 0, 4))
         && $fecha <= date('Y-m-d');
     if (!$fechaOk) return 'Ingresa una fecha de nacimiento válida.';
+    // Edad mínima para registrarse: 16 años cumplidos.
+    if ($fecha > date('Y-m-d', strtotime('-16 years'))) return 'Debes tener al menos 16 años para registrarte.';
     if (!preg_match('/^\d{8}$/', $dni)) return 'El programa de puntos requiere un DNI de 8 dígitos.';
     if (!preg_match('/^9\d{8}$/', $celular)) return 'Ingresa un celular válido de 9 dígitos que empiece con 9.';
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return 'El correo electrónico no es válido.';
@@ -258,7 +260,7 @@ require_once __DIR__ . '/../includes/header.php';
                         </div>
                         <div class="form-group">
                             <label class="form-label">Fecha de nacimiento <span style="color:var(--danger)">*</span></label>
-                            <input type="date" name="fecha_nacimiento" class="form-control" max="<?= date('Y-m-d') ?>" value="<?= $v('fecha_nacimiento') ?>" required<?= $bloquear ?>>
+                            <input type="date" name="fecha_nacimiento" class="form-control" max="<?= date('Y-m-d', strtotime('-16 years')) ?>" value="<?= $v('fecha_nacimiento') ?>" required<?= $bloquear ?>>
                         </div>
                     </div>
                     <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
