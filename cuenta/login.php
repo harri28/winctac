@@ -238,15 +238,28 @@ $enlaceLogin    = BASE_URL . '/cuenta/login' . $sufijoRedirect;
                     <input type="hidden" name="email" value="<?= htmlspecialchars($email) ?>">
                     <div class="form-group">
                         <label class="form-label">Nueva contraseña <span style="color:var(--danger)">*</span></label>
-                        <input type="password" name="nueva" class="form-control" minlength="8" maxlength="12" placeholder="8 a 12 caracteres" required autocomplete="new-password">
+                        <div style="position:relative">
+                            <input type="password" name="nueva" id="clave-nueva" class="form-control" minlength="8" maxlength="12" placeholder="8 a 12 caracteres" required autocomplete="new-password" style="padding-right:42px">
+                            <button type="button" onclick="togglePass('clave-nueva', this)" tabindex="-1" aria-label="Mostrar u ocultar contraseña"
+                                    style="position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--text-muted);font-size:.9rem;padding:4px">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                        </div>
                         <div class="form-hint">Entre 8 y 12 caracteres, con al menos una letra y un número, sin espacios.</div>
                     </div>
                     <div class="form-group">
                         <label class="form-label">Confirmar contraseña <span style="color:var(--danger)">*</span></label>
-                        <input type="password" name="confirma" class="form-control" required autocomplete="new-password">
+                        <div style="position:relative">
+                            <input type="password" name="confirma" id="clave-confirma" class="form-control" required autocomplete="new-password" style="padding-right:42px">
+                            <button type="button" onclick="togglePass('clave-confirma', this)" tabindex="-1" aria-label="Mostrar u ocultar contraseña"
+                                    style="position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--text-muted);font-size:.9rem;padding:4px">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                        </div>
+                        <div id="clave-coincidencia" class="form-hint" style="margin-top:6px"></div>
                     </div>
                     <button type="submit" name="accion" value="guardar_clave" class="btn btn-primary btn-full btn-lg" style="margin-top:8px">
-                        <i class="fas fa-save"></i> Guardar y entrar
+                        <i class="fas fa-check"></i> Confirmar
                     </button>
                 </form>
                 <?php endif; ?>
@@ -274,4 +287,24 @@ function togglePass(id, btn) {
     inp.type = show ? 'text' : 'password';
     btn.querySelector('i').className = show ? 'fas fa-eye-slash' : 'fas fa-eye';
 }
+
+// Comparación en tiempo real de la nueva contraseña y su confirmación (solo al recuperar).
+function compararClaves() {
+    const nueva = document.getElementById('clave-nueva');
+    const confirma = document.getElementById('clave-confirma');
+    const msg = document.getElementById('clave-coincidencia');
+    if (!nueva || !confirma || !msg) return;
+    if (confirma.value === '') { msg.textContent = ''; return; }
+    if (nueva.value === confirma.value) {
+        msg.style.color = '#16a34a';
+        msg.textContent = 'Las contraseñas coinciden.';
+    } else {
+        msg.style.color = 'var(--danger)';
+        msg.textContent = 'La contraseña no coincide.';
+    }
+}
+['clave-nueva', 'clave-confirma'].forEach(function (id) {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('input', compararClaves);
+});
 </script>
