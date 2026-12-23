@@ -76,7 +76,19 @@ $avisoCrm = crmMensajeCliente($pdo, clienteId());
         </div>
         <?php endif; ?>
 
-        <h3 style="margin-bottom:14px"><i class="fas fa-history"></i> Movimientos de puntos</h3>
+        <?php
+            // Saldo actual: el del movimiento más reciente (primer renglón del kardex).
+            $saldoActual = ($kardex && $kardex['ok'] && !empty($kardex['data']))
+                ? kardexCampo($kardex['data'][0], 'Saldo', 'saldo') : null;
+        ?>
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:14px">
+            <h3 style="margin:0"><i class="fas fa-history"></i> Movimientos de puntos</h3>
+            <?php if ($saldoActual !== null && $saldoActual !== ''): ?>
+            <div style="background:#fef9c3;color:#713f12;border:1px solid #fde68a;border-radius:999px;padding:8px 16px;font-weight:600;font-size:.92rem">
+                Tu saldo actual es de <strong style="font-size:1.05rem"><?= htmlspecialchars((string) $saldoActual) ?></strong> puntos
+            </div>
+            <?php endif; ?>
+        </div>
 
         <?php if ($codigoErp === ''): ?>
         <div class="empty-state" style="padding:40px">
