@@ -58,6 +58,7 @@ require_once __DIR__ . '/../includes/header.php';
                         Para cambiar tu contraseña necesitas tu contraseña actual.
                     </p>
                     <a href="<?= BASE_URL ?>/cuenta/cambiar-contrasena" class="btn btn-primary"><i class="fas fa-key"></i> Cambiar contraseña</a>
+                    <a href="<?= BASE_URL ?>/cuenta/cambiar-correo" class="btn btn-secondary" style="margin-left:8px"><i class="fas fa-envelope"></i> Cambiar correo</a>
                 </div>
             </div>
         </div>
