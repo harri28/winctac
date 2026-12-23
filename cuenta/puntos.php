@@ -95,7 +95,18 @@ $avisoCrm = crmMensajeCliente($pdo, clienteId());
         </div>
 
         <?php else: ?>
-        <div class="card">
+        <?php
+            // Saldo rápido: el del movimiento más reciente (primer renglón del kardex).
+            $saldoRapido = kardexCampo($kardex['data'][0], 'Saldo', 'saldo');
+        ?>
+        <div class="puntos-layout">
+        <aside class="card puntos-saldo">
+            <div style="font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted);font-weight:600">Mi saldo</div>
+            <div style="font-size:2.6rem;font-weight:800;color:var(--text);line-height:1.1;margin-top:6px"><?= htmlspecialchars((string) ($saldoRapido ?? '—')) ?></div>
+            <div style="font-size:.85rem;color:var(--text-muted);margin-top:10px">puntos disponibles</div>
+        </aside>
+
+        <div class="card puntos-tabla">
             <table class="data-table kardex-tabla">
                 <thead>
                     <tr>
@@ -123,6 +134,7 @@ $avisoCrm = crmMensajeCliente($pdo, clienteId());
                 <?php endforeach; ?>
                 </tbody>
             </table>
+        </div>
         </div>
         <?php endif; ?>
     </div>
