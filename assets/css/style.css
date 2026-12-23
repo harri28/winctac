@@ -582,6 +582,10 @@ img { max-width: 100%; display: block; }
 /* Tabla de movimientos de puntos (kardex): sin scroll horizontal.
    En móvil (320–767 px) cada movimiento se muestra como una tarjeta con etiquetas. */
 .kardex-tabla { width: 100%; }
+/* Escritorio: menos espacio entre columnas para que las 9 quepan dentro del cuadro */
+.kardex-tabla th,
+.kardex-tabla td { padding-left: 8px; padding-right: 8px; }
+.kardex-tabla th { white-space: normal; }
 @media (max-width: 767px) {
     .kardex-tabla thead { display: none; }
     .kardex-tabla,
