@@ -46,7 +46,11 @@ $estadoLabel = ['pendiente' => 'Pendiente', 'confirmado' => 'Confirmado', 'envia
         if ($codigoFid !== '') {
             $kFid = fidKardex($pdo, $codigoFid);
             if ($kFid['ok'] && !empty($kFid['data'])) {
-                $saldoFid = kardexCampo($kFid['data'][0], 'Saldo', 'saldo');
+                // Saldo disponible: suma de la columna Saldo de todos los movimientos.
+                $saldoFid = 0;
+                foreach ($kFid['data'] as $movSaldo) {
+                    $saldoFid += (int) (kardexCampo($movSaldo, 'Saldo', 'saldo') ?? 0);
+                }
             }
         }
         ?>

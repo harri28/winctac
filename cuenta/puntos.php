@@ -77,9 +77,14 @@ $avisoCrm = crmMensajeCliente($pdo, clienteId());
         <?php endif; ?>
 
         <?php
-            // Saldo actual: el del movimiento más reciente (primer renglón del kardex).
-            $saldoActual = ($kardex && $kardex['ok'] && !empty($kardex['data']))
-                ? kardexCampo($kardex['data'][0], 'Saldo', 'saldo') : null;
+            // Saldo actual: suma de la columna Saldo de todos los movimientos.
+            $saldoActual = null;
+            if ($kardex && $kardex['ok'] && !empty($kardex['data'])) {
+                $saldoActual = 0;
+                foreach ($kardex['data'] as $movSaldo) {
+                    $saldoActual += (int) (kardexCampo($movSaldo, 'Saldo', 'saldo') ?? 0);
+                }
+            }
         ?>
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:14px">
             <h3 style="margin:0"><i class="fas fa-history"></i> Movimientos de puntos</h3>
