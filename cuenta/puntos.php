@@ -100,7 +100,7 @@ $avisoCrm = crmMensajeCliente($pdo, clienteId());
                 <thead>
                     <tr>
                         <th>Fecha</th><th>Concepto</th><th>Campaña</th><th>Vence</th><th>Voucher</th>
-                        <th style="text-align:right">Puntos</th><th style="text-align:right">En dinero</th><th style="text-align:right">Consumido</th><th style="text-align:right">Saldo</th>
+                        <th style="text-align:right">Puntos</th><th style="text-align:right;white-space:nowrap">En dinero</th><th style="text-align:right">Consumido</th><th style="text-align:right">Saldo</th>
                     </tr>
                 </thead>
                 <tbody>
