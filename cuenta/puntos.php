@@ -112,6 +112,14 @@ $avisoCrm = crmMensajeCliente($pdo, clienteId());
         </div>
 
         <?php else: ?>
+        <?php
+            // Paginación: 15 movimientos por página. Los totales siguen usando todos los movimientos.
+            $porPagina  = 15;
+            $movsTodos  = $kardex['data'];
+            $totalPag   = max(1, (int) ceil(count($movsTodos) / $porPagina));
+            $pagina     = min(max(1, (int) ($_GET['pagina'] ?? 1)), $totalPag);
+            $movsPagina = array_slice($movsTodos, ($pagina - 1) * $porPagina, $porPagina);
+        ?>
         <div class="card">
             <table class="data-table kardex-tabla">
                 <thead>
@@ -121,7 +129,7 @@ $avisoCrm = crmMensajeCliente($pdo, clienteId());
                     </tr>
                 </thead>
                 <tbody>
-                <?php foreach ($kardex['data'] as $m): ?>
+                <?php foreach ($movsPagina as $m): ?>
                 <tr>
                     <td data-label="Fecha" style="white-space:nowrap"><?= htmlspecialchars(kardexFecha(kardexCampo($m, 'FechaRegistro', 'fechaRegistro'))) ?></td>
                     <td data-label="Concepto"><?= htmlspecialchars(kardexConcepto(kardexCampo($m, 'CodigoConcepto', 'codigoConcepto'))) ?></td>
@@ -141,6 +149,15 @@ $avisoCrm = crmMensajeCliente($pdo, clienteId());
                 </tbody>
             </table>
         </div>
+
+        <?php if ($totalPag > 1): ?>
+        <nav aria-label="Páginas de movimientos" style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:14px">
+            <?php for ($i = 1; $i <= $totalPag; $i++): ?>
+            <a href="<?= htmlspecialchars(strtok($_SERVER['REQUEST_URI'], '?')) ?>?pagina=<?= $i ?>"
+               style="min-width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;border:1px solid var(--border);font-weight:700;text-decoration:none;<?= $i === $pagina ? 'background:var(--primary);color:#fff;border-color:var(--primary)' : 'background:#fff;color:var(--text)' ?>"><?= $i ?></a>
+            <?php endfor; ?>
+        </nav>
+        <?php endif; ?>
 
         <?php
             // Totales: suma de Puntos y de Saldo de todos los movimientos.
