@@ -121,9 +121,9 @@ $totals = $pdo->query("
                     </button>
                     <?php if ($esAdminRol && $c['email'] !== 'anonimizado-' . $c['id'] . '@invalid.local'): ?>
                     <button onclick="event.stopPropagation(); anonimizarCliente(<?= (int) $c['id'] ?>, <?= trim((string) $c['dni']) !== '' ? 'true' : 'false' ?>)"
-                            class="btn btn-secondary" aria-label="Anonimizar: borra sus datos personales y desactiva la cuenta. Conserva pedidos y puntos."
-                            title="Anonimizar: borra sus datos personales y desactiva la cuenta. Conserva pedidos y puntos."
-                            style="width:28px;height:28px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--danger);background:#fff;color:var(--danger);font-weight:800;font-size:.9rem;line-height:1">!</button>
+                            class="btn btn-secondary" style="padding:5px 10px;font-size:.75rem;color:var(--danger)" title="Anonimizar (pedido de eliminación de datos)">
+                        <i class="fas fa-user-slash"></i>
+                    </button>
                     <?php endif; ?>
                 </div>
             </td>
@@ -437,8 +437,7 @@ function pintarDetalle(editando) {
             <button class="btn btn-secondary" onclick="abrirCambioClaveDetalle()"><i class="fas fa-key"></i> Cambiar contraseña</button>
             ${esAdminRol && !enErp ? '<button class="btn btn-danger" onclick="eliminarClienteDetalle()"><i class="fas fa-trash"></i> Eliminar</button>' : ''}
             ${esAdminRol && !anonimizado ? '<button class="btn btn-secondary" style="color:var(--danger)" onclick="anonimizarClienteDetalle()"><i class="fas fa-user-slash"></i> Anonimizar</button>' : ''}
-        </div>
-        ${esAdminRol && !anonimizado ? '<div style="font-size:.8rem;color:var(--text-muted);margin-top:8px">Anonimizar borra sus datos personales (nombre, correo, DNI, celular y dirección) y desactiva la cuenta. Conserva sus pedidos y puntos.</div>' : ''}`;
+        </div>`;
 
     document.getElementById('modal-cli-content').innerHTML = cabecera
         + seccion('Información general', 'fa-id-card', info)
