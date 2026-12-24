@@ -444,7 +444,7 @@ function pintarDetalle(editando) {
         + seccion('Actividad', 'fa-chart-line', actividad)
         + seccion('Puntos', 'fa-star', puntosHtml)
         + seccion(`Pedidos (${pedidos.length})`, 'fa-list', pedidosHtml)
-        + seccion('Auditoría', 'fa-clipboard-list', auditoriaHtml)
+        + seccion('Registro', 'fa-clipboard-list', auditoriaHtml)
         + seccion('Acciones', 'fa-gear', acciones);
 }
 
