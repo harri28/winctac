@@ -596,8 +596,7 @@ img { max-width: 100%; display: block; }
 /* Celular: tarjeta por movimiento, con filas (etiqueta a la izquierda, valor a la derecha).
    Solo diseño: los mismos campos y el mismo orden; sin columnas nuevas. */
 @media (max-width: 767px) {
-    .data-table.kardex-tabla thead,
-    .data-table.kardex-tabla tfoot { display: none; }
+    .data-table.kardex-tabla thead { display: none; }
     .data-table.kardex-tabla,
     .data-table.kardex-tabla tbody { display: block; width: 100%; }
     .data-table.kardex-tabla tr {

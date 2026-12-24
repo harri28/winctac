@@ -139,25 +139,21 @@ $avisoCrm = crmMensajeCliente($pdo, clienteId());
                 </tr>
                 <?php endforeach; ?>
                 </tbody>
-                <tfoot>
-                    <?php
-                        // Totales de la tabla: suma de Puntos y de Saldo de todos los movimientos.
-                        $totPuntos = 0;
-                        $totSaldo  = 0;
-                        foreach ($kardex['data'] as $mt) {
-                            $totPuntos += (int) (kardexCampo($mt, 'Puntos', 'puntos') ?? 0);
-                            $totSaldo  += (int) (kardexCampo($mt, 'Saldo', 'saldo') ?? 0);
-                        }
-                    ?>
-                    <tr class="kardex-total" style="font-weight:700;background:var(--surface-2)">
-                        <td colspan="5" style="text-align:right">Total</td>
-                        <td style="text-align:right"><?= $totPuntos ?></td>
-                        <td></td>
-                        <td></td>
-                        <td style="text-align:right"><?= $totSaldo ?></td>
-                    </tr>
-                </tfoot>
             </table>
+        </div>
+
+        <?php
+            // Totales: suma de Puntos y de Saldo de todos los movimientos.
+            $totPuntos = 0;
+            $totSaldo  = 0;
+            foreach ($kardex['data'] as $mt) {
+                $totPuntos += (int) (kardexCampo($mt, 'Puntos', 'puntos') ?? 0);
+                $totSaldo  += (int) (kardexCampo($mt, 'Saldo', 'saldo') ?? 0);
+            }
+        ?>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-top:14px;padding:14px 18px;background:#fef9c3;border:1px solid #fde68a;border-radius:var(--radius);color:#713f12;font-weight:700">
+            <span>Total</span>
+            <span>Puntos: <?= $totPuntos ?> &nbsp;·&nbsp; Saldo: <?= $totSaldo ?></span>
         </div>
         <?php endif; ?>
     </div>
