@@ -359,7 +359,6 @@ function pintarDetalle(editando) {
             ${campo('Correo', c.email)}
             ${campo('Celular', c.celular)}
             ${campo('Fecha de nacimiento', c.fecha_nacimiento ? fmtFecha(c.fecha_nacimiento) : '')}
-            ${campo('Dirección', c.direccion)}
             ${campo('Distrito', c.distrito)}
             ${campo('Ciudad', c.ciudad)}
         </div>
