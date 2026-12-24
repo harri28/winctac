@@ -550,6 +550,7 @@ $migraciones = [
     'config_smtp_from_nombre'       => "ALTER TABLE config ADD COLUMN IF NOT EXISTS smtp_from_nombre VARCHAR(120) NOT NULL DEFAULT ''",
     'config_portal_foto_1'          => "ALTER TABLE config ADD COLUMN IF NOT EXISTS portal_foto_1_path VARCHAR(255) NOT NULL DEFAULT ''",
     'config_portal_foto_2'          => "ALTER TABLE config ADD COLUMN IF NOT EXISTS portal_foto_2_path VARCHAR(255) NOT NULL DEFAULT ''",
+    'config_politica_datos'         => "ALTER TABLE config ADD COLUMN IF NOT EXISTS portal_politica_datos TEXT NOT NULL DEFAULT ''",
     'clientes_ultimo_ingreso'       => "ALTER TABLE clientes ADD COLUMN IF NOT EXISTS ultimo_ingreso TIMESTAMP NULL DEFAULT NULL",
     'clientes_ingresos'             => "ALTER TABLE clientes ADD COLUMN IF NOT EXISTS ingresos INTEGER NOT NULL DEFAULT 0",
     'clientes_ultima_actividad'     => "ALTER TABLE clientes ADD COLUMN IF NOT EXISTS ultimo_actividad TIMESTAMP NULL DEFAULT NULL",

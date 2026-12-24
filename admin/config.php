@@ -63,13 +63,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_config'])) {
     // Página "Nosotros" (antes en Portal Web)
     $sets .= ', portal_vision = :portal_vision, portal_mision = :portal_mision, portal_historia = :portal_historia'
            . ', portal_stat_productos = :portal_stat_productos, portal_stat_categorias = :portal_stat_categorias'
-           . ', portal_direccion = :portal_direccion';
+           . ', portal_direccion = :portal_direccion, portal_politica_datos = :portal_politica_datos';
     $params['portal_vision']          = sanitizarRichText(trim($_POST['portal_vision'] ?? ''));
     $params['portal_mision']          = sanitizarRichText(trim($_POST['portal_mision'] ?? ''));
     $params['portal_historia']        = sanitizarRichText(trim($_POST['portal_historia'] ?? ''));
     $params['portal_stat_productos']  = trim(mb_substr($_POST['portal_stat_productos'] ?? '', 0, 20));
     $params['portal_stat_categorias'] = trim(mb_substr($_POST['portal_stat_categorias'] ?? '', 0, 20));
     $params['portal_direccion']       = trim(mb_substr($_POST['portal_direccion'] ?? '', 0, 300));
+    $params['portal_politica_datos']  = sanitizarRichText(trim($_POST['portal_politica_datos'] ?? ''));
 
     // Fotos de "Nuestra historia" (dos): mismas reglas que la portada
     foreach ([1, 2] as $n) {
@@ -367,6 +368,16 @@ $__rte = function (string $field, string $valor, int $minRows) {
             <input type="text" name="google_analytics_id" class="form-control" placeholder="G-XXXXXXXXXX" maxlength="30"
                    value="<?= htmlspecialchars($cfg['google_analytics_id'] ?? '') ?>" style="font-family:monospace">
             <div class="form-hint">Déjalo vacío para no medir visitas. Lo encuentras en Google Analytics → Administrar → Flujos de datos.</div>
+        </div>
+    </div>
+
+    <!-- Política de datos (página pública /politica-datos, enlace en la parte inferior) -->
+    <div class="card" style="margin-bottom:24px">
+        <div class="card-title"><i class="fas fa-shield-halved"></i> Política de datos</div>
+        <div class="form-group" style="margin-bottom:0">
+            <label class="form-label">Texto de la política</label>
+            <?php $__rte('politica_datos', $cfg['portal_politica_datos'] ?? '', 12) ?>
+            <div class="form-hint">Se publica en /politica-datos y su enlace aparece en la parte inferior del sitio.</div>
         </div>
     </div>
 

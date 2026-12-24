@@ -60,7 +60,8 @@ $footerRedes = redesSociales($cfg);
             <a href="<?= BASE_URL ?>/contacto"><i class="fas fa-paper-plane"></i> Escríbenos</a>
         </div>
     </div>
-    <div class="footer-copy">© <?= date('Y') ?> <?= $shopName ?>. Todos los derechos reservados.</div>
+    <div class="footer-copy">© <?= date('Y') ?> <?= $shopName ?>. Todos los derechos reservados.
+        · <a href="<?= BASE_URL ?>/politica-datos" style="color:inherit;text-decoration:underline">Política de datos</a></div>
 </footer>
 
 <?php if ($footerWa): ?>
