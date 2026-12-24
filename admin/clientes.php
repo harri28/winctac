@@ -16,7 +16,7 @@ if ($q) {
 
 $clientes = $pdo->prepare("
     SELECT c.*,
-           (c.ultimo_actividad >= NOW() - make_interval(mins => 5)) AS en_linea,
+           CASE WHEN c.ultimo_actividad >= NOW() - make_interval(mins => 5) THEN 1 ELSE 0 END AS en_linea,
            COUNT(p.id)                                                         AS total_pedidos,
            COALESCE(SUM(p.total) FILTER (WHERE p.estado != 'cancelado'), 0)    AS total_gastado,
            MAX(p.created_at)                                                   AS ultimo_pedido
