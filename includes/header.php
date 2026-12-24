@@ -131,7 +131,7 @@ window.addEventListener('DOMContentLoaded', () => {
     <nav class="site-subnav" aria-label="Secciones">
         <div class="site-subnav-inner">
             <?php foreach ($navItems as [$page, $href, $label]): ?>
-            <a href="<?= $href ?>" class="<?= $currentPage === $page ? 'active' : '' ?>"><?= $label ?></a>
+            <a href="<?= $href ?>" class="<?= $currentPage === $page ? 'active' : '' ?>"<?= $currentPage === $page ? ' aria-current="page"' : '' ?>><?= $label ?></a>
             <?php endforeach; ?>
         </div>
     </nav>

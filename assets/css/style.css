@@ -2042,19 +2042,20 @@ img { max-width: 100%; display: block; }
     white-space: nowrap;
 }
 .site-subnav-inner::-webkit-scrollbar { display: none; }
+/* Pestañas planas: la página actual se marca con una línea roja gruesa y texto en negrita (sin depender solo del color) */
 .site-subnav a {
-    padding: 9px 13px;
+    padding: 11px 14px;
     font-weight: 600;
-    font-size: .76rem;
+    font-size: .86rem;
     color: var(--text-muted);
-    border-bottom: 2.4px solid transparent;
+    border-bottom: 3px solid transparent;
     transition: color .15s, border-color .15s;
 }
 .site-subnav a:hover { color: var(--primary); }
-.site-subnav a.active { color: var(--primary); border-bottom-color: var(--primary); }
+.site-subnav a.active { color: var(--primary); font-weight: 800; border-bottom-color: var(--primary); }
 @media (max-width: 1279px) {
     .site-subnav-inner { justify-content: flex-start; }
-    .site-subnav a { padding: 7px 10px; font-size: .68rem; }
+    .site-subnav a { padding: 10px 11px; font-size: .8rem; }
 }
 
 /* ── INICIO CORPORATIVO ── */
