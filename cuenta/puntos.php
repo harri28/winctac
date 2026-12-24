@@ -113,8 +113,8 @@ $avisoCrm = crmMensajeCliente($pdo, clienteId());
 
         <?php else: ?>
         <?php
-            // Paginación: 15 movimientos por página. Los totales siguen usando todos los movimientos.
-            $porPagina  = 15;
+            // Paginación: 10 movimientos por página. Los totales siguen usando todos los movimientos.
+            $porPagina  = 10;
             $movsTodos  = $kardex['data'];
             $totalPag   = max(1, (int) ceil(count($movsTodos) / $porPagina));
             $pagina     = min(max(1, (int) ($_GET['pagina'] ?? 1)), $totalPag);
