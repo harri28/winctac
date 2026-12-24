@@ -81,7 +81,7 @@ $totals = $pdo->query("
         <tr><td colspan="9" style="text-align:center;color:var(--text-muted);padding:40px">Sin resultados</td></tr>
         <?php endif; ?>
         <?php foreach ($clientes as $c): ?>
-        <tr id="cli-<?= $c['id'] ?>">
+        <tr id="cli-<?= $c['id'] ?>" class="cli-fila" onclick="verCliente(<?= (int) $c['id'] ?>)" style="cursor:pointer" title="Ver detalle">
             <td>
                 <div style="display:flex;align-items:center;gap:10px">
                     <div style="width:36px;height:36px;background:var(--primary);border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:.85rem;flex-shrink:0">
@@ -116,11 +116,11 @@ $totals = $pdo->query("
             </td>
             <td>
                 <div style="display:flex;gap:6px">
-                    <button onclick="verCliente(<?= $c['id'] ?>)" class="btn btn-secondary" style="padding:5px 10px;font-size:.75rem" title="Ver detalle">
+                    <button onclick="event.stopPropagation(); verCliente(<?= $c['id'] ?>)" class="btn btn-secondary" style="padding:5px 10px;font-size:.75rem" title="Ver detalle">
                         <i class="fas fa-eye"></i>
                     </button>
                     <?php if ($esAdminRol && $c['email'] !== 'anonimizado-' . $c['id'] . '@invalid.local'): ?>
-                    <button onclick="anonimizarCliente(<?= (int) $c['id'] ?>, <?= trim((string) $c['dni']) !== '' ? 'true' : 'false' ?>)"
+                    <button onclick="event.stopPropagation(); anonimizarCliente(<?= (int) $c['id'] ?>, <?= trim((string) $c['dni']) !== '' ? 'true' : 'false' ?>)"
                             class="btn btn-secondary" style="padding:5px 10px;font-size:.75rem;color:var(--danger)" title="Anonimizar (pedido de eliminación de datos)">
                         <i class="fas fa-user-slash"></i>
                     </button>
