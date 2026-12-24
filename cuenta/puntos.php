@@ -139,6 +139,24 @@ $avisoCrm = crmMensajeCliente($pdo, clienteId());
                 </tr>
                 <?php endforeach; ?>
                 </tbody>
+                <tfoot>
+                    <?php
+                        // Totales de la tabla: suma de Puntos y de Saldo de todos los movimientos.
+                        $totPuntos = 0;
+                        $totSaldo  = 0;
+                        foreach ($kardex['data'] as $mt) {
+                            $totPuntos += (int) (kardexCampo($mt, 'Puntos', 'puntos') ?? 0);
+                            $totSaldo  += (int) (kardexCampo($mt, 'Saldo', 'saldo') ?? 0);
+                        }
+                    ?>
+                    <tr class="kardex-total" style="font-weight:700;background:var(--surface-2)">
+                        <td colspan="5" style="text-align:right">Total</td>
+                        <td style="text-align:right"><?= $totPuntos ?></td>
+                        <td></td>
+                        <td></td>
+                        <td style="text-align:right"><?= $totSaldo ?></td>
+                    </tr>
+                </tfoot>
             </table>
         </div>
         <?php endif; ?>
