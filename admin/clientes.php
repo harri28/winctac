@@ -119,12 +119,6 @@ $totals = $pdo->query("
                     <button onclick="event.stopPropagation(); verCliente(<?= $c['id'] ?>)" class="btn btn-secondary" style="padding:5px 10px;font-size:.75rem" title="Ver detalle">
                         <i class="fas fa-eye"></i>
                     </button>
-                    <?php if ($esAdminRol && $c['email'] !== 'anonimizado-' . $c['id'] . '@invalid.local'): ?>
-                    <button onclick="event.stopPropagation(); anonimizarCliente(<?= (int) $c['id'] ?>, <?= trim((string) $c['dni']) !== '' ? 'true' : 'false' ?>)"
-                            class="btn btn-secondary" style="padding:5px 10px;font-size:.75rem;color:var(--danger)" title="Anonimizar (pedido de eliminación de datos)">
-                        <i class="fas fa-user-slash"></i>
-                    </button>
-                    <?php endif; ?>
                 </div>
             </td>
         </tr>
@@ -437,7 +431,9 @@ function pintarDetalle(editando) {
             <button class="btn btn-secondary" onclick="abrirCambioClaveDetalle()"><i class="fas fa-key"></i> Cambiar contraseña</button>
             ${esAdminRol && !enErp ? '<button class="btn btn-danger" onclick="eliminarClienteDetalle()"><i class="fas fa-trash"></i> Eliminar</button>' : ''}
             ${esAdminRol && !anonimizado ? '<button class="btn btn-secondary" style="color:var(--danger)" onclick="anonimizarClienteDetalle()"><i class="fas fa-user-slash"></i> Anonimizar</button>' : ''}
-        </div>`;
+            ${esAdminRol && !anonimizado ? '<button type="button" title="¿Qué hace Anonimizar?" onclick="alternarDescAnonimizar()" style="width:26px;height:26px;border-radius:50%;padding:0;border:1px solid var(--border);background:var(--surface-2);color:var(--text-muted);font-weight:700;font-size:.8rem;cursor:pointer">?</button>' : ''}
+        </div>
+        ${esAdminRol && !anonimizado ? '<div id="desc-anonimizar" style="display:none;font-size:.8rem;color:var(--text-muted);margin-top:8px">Anonimizar borra sus datos personales (nombre, correo, DNI, celular y dirección) y desactiva la cuenta. Conserva sus pedidos y puntos.</div>' : ''}`;
 
     document.getElementById('modal-cli-content').innerHTML = cabecera
         + seccion('Información general', 'fa-id-card', info)
@@ -455,6 +451,10 @@ function abrirCambioClaveDetalle() {
 function eliminarClienteDetalle() {
     const c = clienteDetalle.cliente;
     eliminarCliente(c.id, `${c.nombre || ''} ${c.apellidos || ''}`.trim());
+}
+function alternarDescAnonimizar() {
+    const d = document.getElementById('desc-anonimizar');
+    if (d) d.style.display = d.style.display === 'block' ? 'none' : 'block';
 }
 function anonimizarClienteDetalle() {
     const c = clienteDetalle.cliente;
