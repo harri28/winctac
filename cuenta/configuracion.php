@@ -59,6 +59,7 @@ require_once __DIR__ . '/../includes/header.php';
                     </p>
                     <a href="<?= BASE_URL ?>/cuenta/cambiar-contrasena" class="btn btn-primary"><i class="fas fa-key"></i> Cambiar contraseña</a>
                     <a href="<?= BASE_URL ?>/cuenta/cambiar-correo" class="btn btn-secondary" style="margin-left:8px"><i class="fas fa-envelope"></i> Cambiar correo</a>
+                    <a href="<?= BASE_URL ?>/cuenta/cambiar-celular" class="btn btn-secondary" style="margin-left:8px"><i class="fas fa-mobile-screen"></i> Cambiar celular</a>
                 </div>
             </div>
         </div>
