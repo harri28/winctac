@@ -550,6 +550,8 @@ $migraciones = [
     'config_smtp_from_nombre'       => "ALTER TABLE config ADD COLUMN IF NOT EXISTS smtp_from_nombre VARCHAR(120) NOT NULL DEFAULT ''",
     'config_portal_foto_1'          => "ALTER TABLE config ADD COLUMN IF NOT EXISTS portal_foto_1_path VARCHAR(255) NOT NULL DEFAULT ''",
     'config_portal_foto_2'          => "ALTER TABLE config ADD COLUMN IF NOT EXISTS portal_foto_2_path VARCHAR(255) NOT NULL DEFAULT ''",
+    'clientes_ultimo_ingreso'       => "ALTER TABLE clientes ADD COLUMN IF NOT EXISTS ultimo_ingreso TIMESTAMP NULL DEFAULT NULL",
+    'clientes_ingresos'             => "ALTER TABLE clientes ADD COLUMN IF NOT EXISTS ingresos INTEGER NOT NULL DEFAULT 0",
 
     // Verificación del correo en el registro: código de 6 dígitos guardado cifrado.
     'verificaciones_correo_table'   => "CREATE TABLE IF NOT EXISTS verificaciones_correo (

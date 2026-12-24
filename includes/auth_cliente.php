@@ -60,6 +60,13 @@ function loginCliente(array $cliente): void {
     $_SESSION['cliente_id']     = $cliente['id'];
     $_SESSION['cliente_nombre'] = $cliente['nombre'];
     $_SESSION['cliente_email']  = $cliente['email'];
+    // Frecuencia de ingreso (para el detalle del cliente en el admin). Si falla, no impide entrar.
+    try {
+        getDB()->prepare('UPDATE clientes SET ingresos = ingresos + 1, ultimo_ingreso = NOW() WHERE id = ?')
+            ->execute([$cliente['id']]);
+    } catch (PDOException $e) {
+        error_log('[auth] no se pudo registrar el ingreso: ' . $e->getMessage());
+    }
 }
 
 function logoutCliente(): void {

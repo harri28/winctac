@@ -417,14 +417,73 @@ try {
         case 'detalle_cliente':
             $id = intval($_GET['id'] ?? 0);
             // Columnas explícitas: nunca password_hash
-            $c  = $pdo->prepare('SELECT id, nombre, apellidos, dni, email, celular, direccion, distrito, ciudad, activo, puntos_saldo, created_at
+            $c  = $pdo->prepare('SELECT id, nombre, apellido_paterno, apellido_materno, apellidos, dni, email, celular, direccion, distrito, ciudad,
+                    fecha_nacimiento, activo, codigo_erp, ingresos, ultimo_ingreso, created_at
                 FROM clientes WHERE id = ?');
             $c->execute([$id]);
             $cliente = $c->fetch();
-            $p       = $pdo->prepare('SELECT codigo, total, estado, created_at FROM pedidos WHERE cliente_id = ? ORDER BY created_at DESC LIMIT 20');
+            if (!$cliente) { echo json_encode(['success' => false, 'error' => 'Cliente no encontrado.']); break; }
+            $p = $pdo->prepare('SELECT codigo, total, estado, created_at FROM pedidos WHERE cliente_id = ? ORDER BY created_at DESC LIMIT 20');
             $p->execute([$id]);
-            echo json_encode(['success' => true, 'cliente' => $cliente, 'pedidos' => $p->fetchAll()]);
+            // Puntos: movimientos y saldo del ERP (solo si el cliente está vinculado)
+            $puntos = ['vinculado' => trim((string) ($cliente['codigo_erp'] ?? '')) !== '', 'ok' => true, 'movimientos' => [], 'saldo' => 0];
+            if ($puntos['vinculado']) {
+                require_once __DIR__ . '/../includes/fidelizacion_api.php';
+                $k = fidKardex($pdo, (string) $cliente['codigo_erp']);
+                $puntos['ok'] = (bool) $k['ok'];
+                if ($k['ok']) {
+                    $puntos['movimientos'] = $k['data'];
+                    foreach ($k['data'] as $mv) { $puntos['saldo'] += (int) (kardexCampo($mv, 'Saldo', 'saldo') ?? 0); }
+                }
+            }
+            // Auditoría: acciones del administrador sobre esta cuenta
+            $au = $pdo->prepare("SELECT accion, detalle, created_at FROM auditoria_eventos WHERE entidad = 'cliente' AND entidad_id = ? ORDER BY created_at DESC LIMIT 30");
+            $au->execute([$id]);
+            echo json_encode(['success' => true, 'cliente' => $cliente, 'pedidos' => $p->fetchAll(), 'puntos' => $puntos, 'auditoria' => $au->fetchAll()]);
             break;
+
+        // Editar datos del cliente. No se cambian DNI ni código del ERP.
+        case 'editar_cliente': {
+            $body = json_decode(file_get_contents('php://input'), true);
+            $id   = intval($body['id'] ?? 0);
+            $st = $pdo->prepare('SELECT nombre, apellido_paterno, apellido_materno, email, celular, direccion, distrito, ciudad, fecha_nacimiento FROM clientes WHERE id = ?');
+            $st->execute([$id]);
+            $antes = $st->fetch();
+            if (!$antes) { echo json_encode(['success' => false, 'error' => 'Cliente no encontrado.']); break; }
+            $nuevo = [
+                'nombre'           => trim((string) ($body['nombre'] ?? '')),
+                'apellido_paterno' => trim((string) ($body['apellido_paterno'] ?? '')),
+                'apellido_materno' => trim((string) ($body['apellido_materno'] ?? '')),
+                'email'            => strtolower(trim((string) ($body['email'] ?? ''))),
+                'celular'          => preg_replace('/[\s.\-()]+/', '', (string) ($body['celular'] ?? '')),
+                'direccion'        => trim((string) ($body['direccion'] ?? '')),
+                'distrito'         => trim((string) ($body['distrito'] ?? '')),
+                'ciudad'           => trim((string) ($body['ciudad'] ?? '')),
+                'fecha_nacimiento' => trim((string) ($body['fecha_nacimiento'] ?? '')),
+            ];
+            $error = null;
+            if ($nuevo['nombre'] === '' || $nuevo['apellido_paterno'] === '') $error = 'Nombre y apellido paterno son obligatorios.';
+            elseif (!filter_var($nuevo['email'], FILTER_VALIDATE_EMAIL)) $error = 'El correo electrónico no es válido.';
+            elseif (!preg_match('/^9\d{8}$/', $nuevo['celular'])) $error = 'El celular debe tener 9 dígitos y empezar con 9.';
+            elseif ($nuevo['fecha_nacimiento'] !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $nuevo['fecha_nacimiento'])) $error = 'La fecha de nacimiento no es válida.';
+            if ($error === null) {
+                $dup = $pdo->prepare('SELECT 1 FROM clientes WHERE LOWER(email) = ? AND id <> ?');
+                $dup->execute([$nuevo['email'], $id]);
+                if ($dup->fetchColumn()) $error = 'Ese correo ya está registrado en otra cuenta.';
+            }
+            if ($error !== null) { echo json_encode(['success' => false, 'error' => $error]); break; }
+            $cambiados = [];
+            foreach ($nuevo as $campo => $valor) {
+                if ((string) ($antes[$campo] ?? '') !== (string) $valor) $cambiados[] = $campo;
+            }
+            $sets = implode(', ', array_map(fn($c) => "$c = :$c", array_keys($nuevo)));
+            $pdo->prepare("UPDATE clientes SET $sets, apellidos = :apellidos WHERE id = :id")
+                ->execute(array_merge($nuevo, ['apellidos' => trim($nuevo['apellido_paterno'] . ' ' . $nuevo['apellido_materno']), 'id' => $id]));
+            require_once __DIR__ . '/../includes/identidad.php';
+            registrarEvento($pdo, (int) ($_SESSION['admin_id'] ?? 0) ?: null, 'editar_cliente', 'cliente', $id, ['campos' => $cambiados]);
+            echo json_encode(['success' => true]);
+            break;
+        }
 
         // ── INTEGRACIÓN ERP (pestaña Configurar Api) ─────────
         case 'erp_consultar': {
