@@ -418,7 +418,8 @@ try {
             $id = intval($_GET['id'] ?? 0);
             // Columnas explícitas: nunca password_hash
             $c  = $pdo->prepare('SELECT id, nombre, apellido_paterno, apellido_materno, apellidos, dni, email, celular, direccion, distrito, ciudad,
-                    fecha_nacimiento, activo, codigo_erp, ingresos, ultimo_ingreso, created_at
+                    fecha_nacimiento, activo, codigo_erp, ingresos, ultimo_ingreso, created_at,
+                    (ultimo_actividad >= NOW() - make_interval(mins => 5)) AS en_linea
                 FROM clientes WHERE id = ?');
             $c->execute([$id]);
             $cliente = $c->fetch();

@@ -16,6 +16,7 @@ if ($q) {
 
 $clientes = $pdo->prepare("
     SELECT c.*,
+           (c.ultimo_actividad >= NOW() - make_interval(mins => 5)) AS en_linea,
            COUNT(p.id)                                                         AS total_pedidos,
            COALESCE(SUM(p.total) FILTER (WHERE p.estado != 'cancelado'), 0)    AS total_gastado,
            MAX(p.created_at)                                                   AS ultimo_pedido
@@ -110,8 +111,14 @@ $totals = $pdo->query("
                 <?= $c['ultimo_pedido'] ? date('d/m/Y', strtotime($c['ultimo_pedido'])) : '—' ?>
             </td>
             <td>
-                <span style="background:<?= $c['activo'] ? 'var(--success-bg)' : 'var(--danger-bg)' ?>;color:<?= $c['activo'] ? 'var(--success)' : 'var(--danger)' ?>;border-radius:20px;padding:2px 10px;font-size:.73rem;font-weight:700">
-                    <?= $c['activo'] ? 'Activo' : 'Inactivo' ?>
+                <?php
+                    // Estado: Inactivo si la cuenta está desactivada; si está activa, En línea o Fuera de línea.
+                    $estadoTxt = !$c['activo'] ? 'Inactivo' : ($c['en_linea'] ? 'En línea' : 'Fuera de línea');
+                    $estadoBg  = !$c['activo'] ? 'var(--danger-bg)' : ($c['en_linea'] ? 'var(--success-bg)' : '#e5e7eb');
+                    $estadoFg  = !$c['activo'] ? 'var(--danger)' : ($c['en_linea'] ? 'var(--success)' : '#4b5563');
+                ?>
+                <span style="background:<?= $estadoBg ?>;color:<?= $estadoFg ?>;border-radius:20px;padding:2px 10px;font-size:.73rem;font-weight:700">
+                    <?= $estadoTxt ?>
                 </span>
             </td>
             <td>
@@ -322,7 +329,7 @@ function pintarDetalle(editando) {
                 <div style="font-weight:700;font-size:1.02rem">${esc(nombreCompleto)}</div>
                 <div style="font-size:.83rem;color:var(--text-muted)">${esc(c.email)}</div>
                 <div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap">
-                    <span style="background:${c.activo ? 'var(--success-bg)' : 'var(--danger-bg)'};color:${c.activo ? 'var(--success)' : 'var(--danger)'};border-radius:20px;padding:2px 10px;font-size:.73rem;font-weight:700">${c.activo ? 'Activo' : 'Inactivo'}</span>
+                    <span style="background:${!c.activo ? 'var(--danger-bg)' : (c.en_linea ? 'var(--success-bg)' : '#e5e7eb')};color:${!c.activo ? 'var(--danger)' : (c.en_linea ? 'var(--success)' : '#4b5563')};border-radius:20px;padding:2px 10px;font-size:.73rem;font-weight:700">${!c.activo ? 'Inactivo' : (c.en_linea ? 'En línea' : 'Fuera de línea')}</span>
                     <span style="background:#e0e7ff;color:#3730a3;border-radius:20px;padding:2px 10px;font-size:.73rem;font-weight:700">${enErp ? 'En el ERP · ' + esc(c.codigo_erp) : 'Solo en la tienda'}</span>
                 </div>
             </div>

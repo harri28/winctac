@@ -25,6 +25,15 @@ function clienteLogueado(bool $refrescar = false): bool {
         logoutCliente();
         return false;
     }
+    // Presencia: última actividad del cliente, como máximo una escritura por minuto.
+    if (time() - (int) ($_SESSION['ult_actividad'] ?? 0) > 60) {
+        $_SESSION['ult_actividad'] = time();
+        try {
+            getDB()->prepare('UPDATE clientes SET ultimo_actividad = NOW() WHERE id = ?')->execute([(int) $_SESSION['cliente_id']]);
+        } catch (PDOException $e) {
+            error_log('[auth] no se pudo registrar la actividad: ' . $e->getMessage());
+        }
+    }
     return true;
 }
 
@@ -62,8 +71,9 @@ function loginCliente(array $cliente): void {
     $_SESSION['cliente_email']  = $cliente['email'];
     // Frecuencia de ingreso (para el detalle del cliente en el admin). Si falla, no impide entrar.
     try {
-        getDB()->prepare('UPDATE clientes SET ingresos = ingresos + 1, ultimo_ingreso = NOW() WHERE id = ?')
+        getDB()->prepare('UPDATE clientes SET ingresos = ingresos + 1, ultimo_ingreso = NOW(), ultimo_actividad = NOW() WHERE id = ?')
             ->execute([$cliente['id']]);
+        $_SESSION['ult_actividad'] = time();
     } catch (PDOException $e) {
         error_log('[auth] no se pudo registrar el ingreso: ' . $e->getMessage());
     }

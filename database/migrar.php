@@ -552,6 +552,7 @@ $migraciones = [
     'config_portal_foto_2'          => "ALTER TABLE config ADD COLUMN IF NOT EXISTS portal_foto_2_path VARCHAR(255) NOT NULL DEFAULT ''",
     'clientes_ultimo_ingreso'       => "ALTER TABLE clientes ADD COLUMN IF NOT EXISTS ultimo_ingreso TIMESTAMP NULL DEFAULT NULL",
     'clientes_ingresos'             => "ALTER TABLE clientes ADD COLUMN IF NOT EXISTS ingresos INTEGER NOT NULL DEFAULT 0",
+    'clientes_ultima_actividad'     => "ALTER TABLE clientes ADD COLUMN IF NOT EXISTS ultimo_actividad TIMESTAMP NULL DEFAULT NULL",
 
     // Verificación del correo en el registro: código de 6 dígitos guardado cifrado.
     'verificaciones_correo_table'   => "CREATE TABLE IF NOT EXISTS verificaciones_correo (
