@@ -2043,15 +2043,19 @@ img { max-width: 100%; display: block; }
 }
 .site-subnav-inner::-webkit-scrollbar { display: none; }
 .site-subnav a {
-    padding: 9px 13px;
+    padding: 7px 14px;
     font-weight: 600;
-    font-size: .76rem;
-    color: var(--text-muted);
-    border-bottom: 2.4px solid transparent;
-    transition: color .15s, border-color .15s;
+    font-size: .8rem;
+    color: var(--text);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    transition: background .15s, color .15s, border-color .15s;
 }
-.site-subnav a:hover { color: var(--primary); }
-.site-subnav a.active { color: var(--primary); border-bottom-color: var(--primary); }
+.site-subnav a:hover { color: var(--primary); border-color: var(--primary); }
+/* Página actual: fondo rojo y texto blanco, para ubicarse de un vistazo */
+.site-subnav a.active,
+.site-subnav a.active:hover { background: var(--primary); border-color: var(--primary); color: #fff; }
 @media (max-width: 1279px) {
     .site-subnav-inner { justify-content: flex-start; }
     .site-subnav a { padding: 7px 10px; font-size: .68rem; }
