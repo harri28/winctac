@@ -431,9 +431,13 @@ function pintarDetalle(editando) {
             <button class="btn btn-secondary" onclick="abrirCambioClaveDetalle()"><i class="fas fa-key"></i> Cambiar contraseña</button>
             ${esAdminRol && !enErp ? '<button class="btn btn-danger" onclick="eliminarClienteDetalle()"><i class="fas fa-trash"></i> Eliminar</button>' : ''}
             ${esAdminRol && !anonimizado ? '<button class="btn btn-secondary" style="color:var(--danger)" onclick="anonimizarClienteDetalle()"><i class="fas fa-user-slash"></i> Anonimizar</button>' : ''}
-            ${esAdminRol && !anonimizado ? '<button type="button" title="¿Qué hace Anonimizar?" onclick="alternarDescAnonimizar()" style="width:26px;height:26px;border-radius:50%;padding:0;border:1px solid var(--border);background:var(--surface-2);color:var(--text-muted);font-weight:700;font-size:.8rem;cursor:pointer">?</button>' : ''}
+            ${esAdminRol && !anonimizado ? '<span class="anon-ayuda"><button type="button" aria-label="¿Qué hace Anonimizar?" style="width:26px;height:26px;border-radius:50%;padding:0;border:1px solid var(--border);background:var(--surface-2);color:var(--text-muted);font-weight:700;font-size:.8rem;cursor:pointer">?</button><span class="anon-tip">Anonimizar borra sus datos personales (nombre, correo, DNI, celular y dirección) y desactiva la cuenta. Conserva sus pedidos y puntos.</span></span>' : ''}
         </div>
-        ${esAdminRol && !anonimizado ? '<div id="desc-anonimizar" style="display:none;font-size:.8rem;color:var(--text-muted);margin-top:8px">Anonimizar borra sus datos personales (nombre, correo, DNI, celular y dirección) y desactiva la cuenta. Conserva sus pedidos y puntos.</div>' : ''}`;
+        <style>
+        .anon-ayuda { position: relative; display: inline-flex; }
+        .anon-ayuda .anon-tip { display: none; position: absolute; bottom: calc(100% + 8px); right: 0; width: 240px; padding: 8px 10px; border-radius: 8px; background: #1f2937; color: #fff; font-size: .78rem; line-height: 1.4; font-weight: 400; text-align: left; box-shadow: 0 4px 12px rgba(0,0,0,.2); z-index: 10; }
+        .anon-ayuda:hover .anon-tip, .anon-ayuda:focus-within .anon-tip { display: block; }
+        </style>`;
 
     document.getElementById('modal-cli-content').innerHTML = cabecera
         + seccion('Información general', 'fa-id-card', info)
@@ -451,10 +455,6 @@ function abrirCambioClaveDetalle() {
 function eliminarClienteDetalle() {
     const c = clienteDetalle.cliente;
     eliminarCliente(c.id, `${c.nombre || ''} ${c.apellidos || ''}`.trim());
-}
-function alternarDescAnonimizar() {
-    const d = document.getElementById('desc-anonimizar');
-    if (d) d.style.display = d.style.display === 'block' ? 'none' : 'block';
 }
 function anonimizarClienteDetalle() {
     const c = clienteDetalle.cliente;
